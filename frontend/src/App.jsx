@@ -11,7 +11,9 @@ import AdminDashboard from "./pages/AdminDashboard";
 import VoucherPage from "./pages/VoucherPage";
 import { initialPackages, initialBookings } from "./data/packagesData";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+const RAILWAY_API_BASE =
+  "https://het-travels-tours-production.up.railway.app/api";
+const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
 
 export default function App() {
   const [packages, setPackages] = useState(initialPackages);

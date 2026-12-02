@@ -3,7 +3,9 @@ import { useParams, Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer, ArrowLeft } from "lucide-react";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+const RAILWAY_API_BASE =
+  "https://het-travels-tours-production.up.railway.app/api";
+const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
 
 export default function VoucherPage({ bookings }) {
   const { bookingId } = useParams();
