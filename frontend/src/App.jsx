@@ -1,0 +1,185 @@
+import { useState, useEffect } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import HomePage from "./pages/HomePage";
+import PackagesPage from "./pages/PackagesPage";
+import BookingPage from "./pages/BookingPage";
+import TrackPage from "./pages/TrackPage";
+import LoginPage from "./pages/LoginPage";
+import AdminDashboard from "./pages/AdminDashboard";
+import VoucherPage from "./pages/VoucherPage";
+import { initialPackages, initialBookings } from "./data/packagesData";
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+
+export default function App() {
+  const [packages, setPackages] = useState(initialPackages);
+  const [bookings, setBookings] = useState(initialBookings);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  // Load Packages & Bookings from Neon DB via Spring Boot
+  useEffect(() => {
+    const loadDatabaseData = async () => {
+      try {
+        const pkgRes = await fetch(`${API_BASE}/packages`);
+        if (pkgRes.ok) {
+          const dbPackages = await pkgRes.json();
+          if (dbPackages.length > 0) {
+            setPackages(dbPackages);
+          } else {
+            for (const pkg of initialPackages) {
+              await fetch(`${API_BASE}/packages`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(pkg),
+              });
+            }
+          }
+        }
+
+        const bookRes = await fetch(`${API_BASE}/bookings`);
+        if (bookRes.ok) {
+          const dbBookings = await bookRes.json();
+          if (dbBookings.length > 0) {
+            setBookings(dbBookings);
+          } else {
+            for (const b of initialBookings) {
+              await fetch(`${API_BASE}/bookings`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(b),
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Backend connection error:", err);
+      }
+    };
+
+    loadDatabaseData();
+  }, []);
+
+  const handleAddBooking = async (newBooking) => {
+    setBookings((prev) => [newBooking, ...prev]);
+    try {
+      await fetch(`${API_BASE}/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newBooking),
+      });
+    } catch (err) {
+      console.error("Failed to save booking:", err);
+    }
+  };
+
+  const handleUpdateBookingStatus = async (bookingId, status) => {
+    setBookings((prev) =>
+      prev.map((b) => (b.bookingId === bookingId ? { ...b, status } : b)),
+    );
+    try {
+      await fetch(`${API_BASE}/bookings/${bookingId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+    } catch (err) {
+      console.error("Failed to update status:", err);
+    }
+  };
+
+  const handleSaveVoucher = async (bookingId, voucherJson) => {
+    setBookings((prev) =>
+      prev.map((b) => (b.bookingId === bookingId ? { ...b, voucherJson } : b)),
+    );
+    try {
+      await fetch(`${API_BASE}/bookings/${bookingId}/voucher`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voucherJson }),
+      });
+    } catch (err) {
+      console.error("Failed to save voucher details:", err);
+    }
+  };
+
+  const handleAddPackage = async (newPkg) => {
+    setPackages((prev) => [newPkg, ...prev]);
+    try {
+      await fetch(`${API_BASE}/packages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newPkg),
+      });
+    } catch (err) {
+      console.error("Failed to add package:", err);
+    }
+  };
+
+  const handleDeletePackage = async (id) => {
+    setPackages((prev) => prev.filter((p) => p.id !== id));
+    try {
+      await fetch(`${API_BASE}/packages/${id}`, {
+        method: "DELETE",
+      });
+    } catch (err) {
+      console.error("Failed to delete package:", err);
+    }
+  };
+
+  return (
+    <BrowserRouter>
+      <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col">
+        <Navbar
+          isAuthenticated={isAuthenticated}
+          onLogout={() => setIsAuthenticated(false)}
+        />
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route
+              path="/packages"
+              element={<PackagesPage packages={packages} />}
+            />
+            <Route
+              path="/book"
+              element={
+                <BookingPage
+                  packages={packages}
+                  onAddBooking={handleAddBooking}
+                />
+              }
+            />
+            <Route path="/track" element={<TrackPage bookings={bookings} />} />
+            <Route
+              path="/voucher/:bookingId"
+              element={<VoucherPage bookings={bookings} />}
+            />
+            <Route
+              path="/login"
+              element={<LoginPage onLogin={setIsAuthenticated} />}
+            />
+            <Route
+              path="/admin"
+              element={
+                <AdminDashboard
+                  isAuthenticated={isAuthenticated}
+                  onLogout={() => setIsAuthenticated(false)}
+                  packages={packages}
+                  onAddPackage={handleAddPackage}
+                  onDeletePackage={handleDeletePackage}
+                  bookings={bookings}
+                  onAddBooking={handleAddBooking}
+                  onUpdateBookingStatus={handleUpdateBookingStatus}
+                  onSaveVoucher={handleSaveVoucher}
+                />
+              }
+            />
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    </BrowserRouter>
+  );
+}
