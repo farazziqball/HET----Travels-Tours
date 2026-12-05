@@ -1,9 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, MapPin, Clock, Star, ArrowRight } from "lucide-react";
+import {
+  CheckCircle2,
+  MapPin,
+  Clock,
+  Star,
+  ArrowRight,
+  X,
+  ZoomIn,
+} from "lucide-react";
 
 export default function PackagesPage({ packages }) {
   const [filter, setFilter] = useState("All");
+  const [previewImg, setPreviewImg] = useState(null);
 
   const filtered =
     filter === "All" ? packages : packages.filter((p) => p.category === filter);
@@ -41,100 +50,152 @@ export default function PackagesPage({ packages }) {
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-7">
-        {filtered.map((pkg) => (
-          <div
-            key={pkg.id}
-            className={`bg-white rounded-4xl p-7 border flex flex-col justify-between transition shadow-2xs hover:shadow-lg relative ${
-              pkg.popular
-                ? "border-[#0D6E6E] ring-2 ring-[#0D6E6E]/15"
-                : "border-slate-200/90"
-            }`}
-          >
-            {pkg.popular && (
-              <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1 bg-[#0D6E6E] text-white text-xs font-bold px-3.5 py-1 rounded-full shadow-xs">
-                <Star className="w-3 h-3 fill-[#F5C451] text-[#F5C451]" /> Most
-                Popular
-              </span>
-            )}
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full bg-[#EDF5F5] text-[#0D6E6E] text-xs font-bold uppercase">
-                  {pkg.category}
-                </span>
-                <span className="text-xs font-semibold text-slate-400">
-                  {pkg.id}
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-xl font-extrabold text-slate-900">
-                  {pkg.title}
-                </h3>
-                <p
-                  className="text-sm font-bold text-[#0D6E6E] mt-0.5"
-                  dir="rtl"
-                >
-                  {pkg.urduTitle}
-                </p>
-              </div>
-
-              <div className="space-y-1.5 text-xs font-medium text-slate-600 bg-[#F4F7F8] p-3.5 rounded-2xl border border-slate-200/60">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#0D6E6E] shrink-0" />
-                  <span>{pkg.duration}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[#0D6E6E] shrink-0" />
-                  <span>{pkg.distance}</span>
-                </div>
-              </div>
-
-              <div className="border-y border-slate-100 py-3.5 space-y-1.5 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Quad Sharing (4 Beds):</span>
-                  <span className="font-extrabold text-[#0D6E6E]">
-                    {pkg.priceQuad}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">
-                    Triple Sharing (3 Beds):
-                  </span>
-                  <span className="font-bold text-slate-800">
-                    {pkg.priceTriple}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">
-                    Double Sharing (2 Beds):
-                  </span>
-                  <span className="font-bold text-slate-800">
-                    {pkg.priceDouble}
-                  </span>
-                </div>
-              </div>
-
-              <ul className="space-y-2 text-xs text-slate-700">
-                {pkg.features.map((feat, i) => (
-                  <li key={i} className="flex items-center gap-2 font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-[#0D6E6E] shrink-0" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <Link
-              to={`/book?package=${encodeURIComponent(pkg.title)}`}
-              className="mt-6 w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white font-semibold text-sm transition shadow-xs"
+      {filtered.length === 0 ? (
+        <div className="bg-white rounded-4xl p-12 border border-slate-200 text-center space-y-2">
+          <h3 className="text-lg font-extrabold text-slate-900">
+            No Packages Available Right Now
+          </h3>
+          <p className="text-sm text-slate-500">
+            New Hajj & Umrah packages will be updated soon. Contact us on
+            WhatsApp for latest rates.
+          </p>
+        </div>
+      ) : (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-7">
+          {filtered.map((pkg) => (
+            <div
+              key={pkg.id}
+              className={`bg-white rounded-4xl p-7 border flex flex-col justify-between transition shadow-2xs hover:shadow-lg relative ${
+                pkg.popular
+                  ? "border-[#0D6E6E] ring-2 ring-[#0D6E6E]/15"
+                  : "border-slate-200/90"
+              }`}
             >
-              Book This Package • بکنگ کریں <ArrowRight className="w-4 h-4" />
-            </Link>
+              {pkg.popular && (
+                <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1 bg-[#0D6E6E] text-white text-xs font-bold px-3.5 py-1 rounded-full shadow-xs z-10">
+                  <Star className="w-3 h-3 fill-[#F5C451] text-[#F5C451]" />{" "}
+                  Most Popular
+                </span>
+              )}
+
+              <div className="space-y-4">
+                {pkg.imageUrl && (
+                  <div
+                    onClick={() => setPreviewImg(pkg.imageUrl)}
+                    className="relative group rounded-2xl overflow-hidden border border-slate-200 cursor-pointer bg-slate-100"
+                  >
+                    <img
+                      src={pkg.imageUrl}
+                      alt={pkg.title}
+                      className="w-full h-56 object-cover group-hover:scale-105 transition duration-300"
+                    />
+                    <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-semibold">
+                      <ZoomIn className="w-3 h-3" /> View Flyer
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between">
+                  <span className="px-3 py-1 rounded-full bg-[#EDF5F5] text-[#0D6E6E] text-xs font-bold uppercase">
+                    {pkg.category}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400">
+                    {pkg.id}
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="text-xl font-extrabold text-slate-900">
+                    {pkg.title}
+                  </h3>
+                  <p
+                    className="text-sm font-bold text-[#0D6E6E] mt-0.5"
+                    dir="rtl"
+                  >
+                    {pkg.urduTitle}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5 text-xs font-medium text-slate-600 bg-[#F4F7F8] p-3.5 rounded-2xl border border-slate-200/60">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#0D6E6E] shrink-0" />
+                    <span>{pkg.duration}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-[#0D6E6E] shrink-0" />
+                    <span>{pkg.distance}</span>
+                  </div>
+                </div>
+
+                <div className="border-y border-slate-100 py-3.5 space-y-1.5 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">
+                      Quad Sharing (4 Beds):
+                    </span>
+                    <span className="font-extrabold text-[#0D6E6E]">
+                      {pkg.priceQuad}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">
+                      Triple Sharing (3 Beds):
+                    </span>
+                    <span className="font-bold text-slate-800">
+                      {pkg.priceTriple}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">
+                      Double Sharing (2 Beds):
+                    </span>
+                    <span className="font-bold text-slate-800">
+                      {pkg.priceDouble}
+                    </span>
+                  </div>
+                </div>
+
+                <ul className="space-y-2 text-xs text-slate-700">
+                  {(pkg.features || []).map((feat, i) => (
+                    <li key={i} className="flex items-center gap-2 font-medium">
+                      <CheckCircle2 className="w-4 h-4 text-[#0D6E6E] shrink-0" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Link
+                to={`/book?package=${encodeURIComponent(pkg.title)}`}
+                className="mt-6 w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white font-semibold text-sm transition shadow-xs"
+              >
+                Book This Package • بکنگ کریں <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Fullscreen Flyer Image Modal */}
+      {previewImg && (
+        <div
+          onClick={() => setPreviewImg(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="relative max-w-3xl w-full">
+            <button
+              onClick={() => setPreviewImg(null)}
+              className="absolute -top-10 right-0 p-2 rounded-full bg-white/20 hover:bg-white/30 text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={previewImg}
+              alt="Full Package Flyer"
+              className="w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl"
+            />
           </div>
-        ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
