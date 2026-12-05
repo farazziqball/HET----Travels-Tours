@@ -19,20 +19,47 @@ export default function App() {
   const [bookings, setBookings] = useState([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  // Load Packages & Bookings from Neon DB via Spring Boot
+  // Load Packages & Bookings, and automatically remove bookings whose package no longer exists
   useEffect(() => {
     const loadDatabaseData = async () => {
       try {
-        const pkgRes = await fetch(`${API_BASE}/packages`);
+        const [pkgRes, bookRes] = await Promise.all([
+          fetch(`${API_BASE}/packages`),
+          fetch(`${API_BASE}/bookings`),
+        ]);
+
+        let dbPackages = [];
         if (pkgRes.ok) {
-          const dbPackages = await pkgRes.json();
+          dbPackages = await pkgRes.json();
           setPackages(dbPackages);
         }
 
-        const bookRes = await fetch(`${API_BASE}/bookings`);
         if (bookRes.ok) {
           const dbBookings = await bookRes.json();
-          setBookings(dbBookings);
+          const activeTitles = new Set(
+            dbPackages.map((p) => p.title.trim().toLowerCase()),
+          );
+
+          const validBookings = [];
+          const orphanBookings = [];
+
+          for (const b of dbBookings) {
+            const titleKey = (b.packageTitle || "").trim().toLowerCase();
+            if (activeTitles.has(titleKey)) {
+              validBookings.push(b);
+            } else {
+              orphanBookings.push(b);
+            }
+          }
+
+          setBookings(validBookings);
+
+          // Automatically delete orphan bookings from database
+          for (const orphan of orphanBookings) {
+            fetch(`${API_BASE}/bookings/${orphan.bookingId}`, {
+              method: "DELETE",
+            }).catch(() => {});
+          }
         }
       } catch (err) {
         console.error("Backend connection error:", err);
@@ -108,11 +135,14 @@ export default function App() {
       });
 
       if (targetPkg) {
+        const targetTitle = targetPkg.title.trim().toLowerCase();
         const relatedBookings = bookings.filter(
-          (b) => b.packageTitle === targetPkg.title,
+          (b) => (b.packageTitle || "").trim().toLowerCase() === targetTitle,
         );
         setBookings((prev) =>
-          prev.filter((b) => b.packageTitle !== targetPkg.title),
+          prev.filter(
+            (b) => (b.packageTitle || "").trim().toLowerCase() !== targetTitle,
+          ),
         );
         for (const b of relatedBookings) {
           await fetch(`${API_BASE}/bookings/${b.bookingId}`, {
