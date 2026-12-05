@@ -9,7 +9,7 @@ import TrackPage from "./pages/TrackPage";
 import LoginPage from "./pages/LoginPage";
 import AdminDashboard from "./pages/AdminDashboard";
 import VoucherPage from "./pages/VoucherPage";
-import { initialPackages, initialBookings } from "./data/packagesData";
+import { initialPackages } from "./data/packagesData";
 
 const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
@@ -17,7 +17,7 @@ const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
 
 export default function App() {
   const [packages, setPackages] = useState(initialPackages);
-  const [bookings, setBookings] = useState(initialBookings);
+  const [bookings, setBookings] = useState([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Load Packages & Bookings from Neon DB via Spring Boot
@@ -43,17 +43,7 @@ export default function App() {
         const bookRes = await fetch(`${API_BASE}/bookings`);
         if (bookRes.ok) {
           const dbBookings = await bookRes.json();
-          if (dbBookings.length > 0) {
-            setBookings(dbBookings);
-          } else {
-            for (const b of initialBookings) {
-              await fetch(`${API_BASE}/bookings`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(b),
-              });
-            }
-          }
+          setBookings(dbBookings);
         }
       } catch (err) {
         console.error("Backend connection error:", err);
