@@ -9,14 +9,13 @@ import TrackPage from "./pages/TrackPage";
 import LoginPage from "./pages/LoginPage";
 import AdminDashboard from "./pages/AdminDashboard";
 import VoucherPage from "./pages/VoucherPage";
-import { initialPackages } from "./data/packagesData";
 
 const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
 const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
 
 export default function App() {
-  const [packages, setPackages] = useState(initialPackages);
+  const [packages, setPackages] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
@@ -27,17 +26,7 @@ export default function App() {
         const pkgRes = await fetch(`${API_BASE}/packages`);
         if (pkgRes.ok) {
           const dbPackages = await pkgRes.json();
-          if (dbPackages.length > 0) {
-            setPackages(dbPackages);
-          } else {
-            for (const pkg of initialPackages) {
-              await fetch(`${API_BASE}/packages`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(pkg),
-              });
-            }
-          }
+          setPackages(dbPackages);
         }
 
         const bookRes = await fetch(`${API_BASE}/bookings`);
