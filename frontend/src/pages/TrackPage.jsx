@@ -4,17 +4,24 @@ import { Search, CheckCircle2, Clock, FileCheck2, QrCode } from "lucide-react";
 
 export default function TrackPage({ bookings }) {
   const [query, setQuery] = useState("");
-  const [searched, setSearched] = useState(false);
+  const [searchedQuery, setSearchedQuery] = useState("");
 
-  const results = bookings.filter(
-    (b) =>
-      b.bookingId.toLowerCase().includes(query.trim().toLowerCase()) ||
-      b.phone.replace(/-/g, "").includes(query.trim().replace(/-/g, "")),
-  );
+  const cleanInput = searchedQuery.trim().toLowerCase();
+  const cleanInputDigits = searchedQuery.trim().replace(/\D/g, "");
+
+  const results = cleanInput
+    ? bookings.filter((b) => {
+        const exactIdMatch = b.bookingId.toLowerCase() === cleanInput;
+        const phoneDigits = b.phone.replace(/\D/g, "");
+        const exactPhoneMatch =
+          cleanInputDigits.length >= 10 && phoneDigits === cleanInputDigits;
+        return exactIdMatch || exactPhoneMatch;
+      })
+    : [];
 
   const handleSearch = (e) => {
     e.preventDefault();
-    setSearched(true);
+    setSearchedQuery(query);
   };
 
   return (
@@ -27,8 +34,8 @@ export default function TrackPage({ bookings }) {
           Track Your Booking & Visa Status
         </h2>
         <p className="text-sm text-slate-600">
-          Enter your Booking ID (e.g.{" "}
-          <span className="font-bold text-slate-800">HT-2026-841</span>) or
+          Enter your complete Booking ID (e.g.{" "}
+          <span className="font-bold text-slate-800">HT-2026-841</span>) or full
           registered mobile number.
         </p>
       </div>
@@ -37,11 +44,11 @@ export default function TrackPage({ bookings }) {
         <input
           type="text"
           required
-          placeholder="Enter Booking ID or Phone (e.g. HT-2026-841)"
+          placeholder="Enter complete Booking ID or Phone (e.g. HT-2026-841)"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setSearched(true);
+            if (e.target.value.trim() === "") setSearchedQuery("");
           }}
           className="flex-1 px-5 py-3.5 rounded-full bg-white border border-slate-200 text-sm shadow-2xs focus:outline-none focus:border-[#0D6E6E]"
         />
@@ -53,12 +60,13 @@ export default function TrackPage({ bookings }) {
         </button>
       </form>
 
-      {searched && query.trim() !== "" && (
+      {cleanInput !== "" && (
         <div className="space-y-4">
           {results.length === 0 ? (
             <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center text-sm text-slate-600">
-              No record found for "<span className="font-bold">{query}</span>".
-              Please check your Booking ID or call our Karachi office.
+              No record found for "
+              <span className="font-bold">{searchedQuery}</span>". Please enter
+              the complete Booking ID or registered phone number.
             </div>
           ) : (
             results.map((item) => {
