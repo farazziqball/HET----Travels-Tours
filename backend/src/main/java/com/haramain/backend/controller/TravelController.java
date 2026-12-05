@@ -48,6 +48,13 @@ public class TravelController {
 
     @DeleteMapping("/packages/{id}")
     public void deletePackage(@PathVariable String id) {
+        packageRepo.findById(id).ifPresent(pkg -> {
+            String targetTitle = pkg.getTitle() != null ? pkg.getTitle().trim().toLowerCase() : "";
+            List<Booking> related = bookingRepo.findAll().stream()
+                .filter(b -> b.getPackageTitle() != null && b.getPackageTitle().trim().toLowerCase().equals(targetTitle))
+                .toList();
+            bookingRepo.deleteAll(related);
+        });
         packageRepo.deleteById(id);
     }
 
@@ -60,6 +67,13 @@ public class TravelController {
     @PostMapping("/bookings")
     public Booking createBooking(@RequestBody Booking booking) {
         return bookingRepo.save(booking);
+    }
+
+    @DeleteMapping("/bookings/{bookingId}")
+    public void deleteBooking(@PathVariable String bookingId) {
+        if (bookingRepo.existsById(bookingId)) {
+            bookingRepo.deleteById(bookingId);
+        }
     }
 
     @PatchMapping("/bookings/{bookingId}/status")
