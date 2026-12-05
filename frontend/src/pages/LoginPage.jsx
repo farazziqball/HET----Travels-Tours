@@ -10,13 +10,11 @@ export default function LoginPage({ onLogin }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (email === "haramainetayyaba@gmail.com" && password === "admin123") {
+    if (email === "haramainetayyaba@gmail.com" && password === "lahoti12") {
       onLogin(true);
       navigate("/admin");
     } else {
-      setError(
-        "Invalid credentials. Use haramainetayyaba@gmail.com / admin123",
-      );
+      setError("Invalid email or password.");
     }
   };
 
@@ -62,7 +60,7 @@ export default function LoginPage({ onLogin }) {
             <input
               type="password"
               required
-              placeholder="Enter password (admin123)"
+              placeholder="Enter password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0D6E6E]"
