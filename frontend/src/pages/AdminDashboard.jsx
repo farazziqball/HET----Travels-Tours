@@ -9,6 +9,7 @@ import {
   X,
   Save,
   UserPlus,
+  ImagePlus,
 } from "lucide-react";
 
 export default function AdminDashboard({
@@ -31,6 +32,7 @@ export default function AdminDashboard({
     priceQuad: "",
     priceTriple: "",
     priceDouble: "",
+    imageUrl: "",
   });
 
   // Manual Add Booking Modal State
@@ -52,6 +54,31 @@ export default function AdminDashboard({
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
+
+  // Compress & convert uploaded package flyer picture to Base64
+  const handlePackageImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxWidth = 900;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        setNewPkg((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Adjust pilgrimsList array dynamically when Total Pilgrims count changes
   const handleTotalPilgrimsChange = (count) => {
@@ -228,6 +255,7 @@ export default function AdminDashboard({
       priceQuad: "",
       priceTriple: "",
       priceDouble: "",
+      imageUrl: "",
     });
   };
 
@@ -449,6 +477,44 @@ export default function AdminDashboard({
           <h3 className="text-lg font-extrabold text-slate-900">
             Add New Package
           </h3>
+
+          {/* Package Picture / Flyer Upload */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              Package Flyer / Picture (Optional)
+            </label>
+            <label className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#0D6E6E] bg-[#F4F7F8] cursor-pointer text-xs font-semibold text-slate-700 transition">
+              <ImagePlus className="w-4 h-4 text-[#0D6E6E]" />
+              <span>
+                {newPkg.imageUrl
+                  ? "Change Package Picture"
+                  : "Choose Package Picture (JPG / PNG)"}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePackageImageUpload}
+                className="hidden"
+              />
+            </label>
+            {newPkg.imageUrl && (
+              <div className="mt-2 relative rounded-xl overflow-hidden border border-slate-200">
+                <img
+                  src={newPkg.imageUrl}
+                  alt="Package Preview"
+                  className="w-full max-h-44 object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setNewPkg({ ...newPkg, imageUrl: "" })}
+                  className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-black"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <select
               value={newPkg.category}
@@ -489,6 +555,15 @@ export default function AdminDashboard({
             onChange={(e) =>
               setNewPkg({ ...newPkg, urduTitle: e.target.value })
             }
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+          />
+
+          <input
+            type="text"
+            required
+            placeholder="Haram Distance (e.g. 700m – 800m from Haram)"
+            value={newPkg.distance}
+            onChange={(e) => setNewPkg({ ...newPkg, distance: e.target.value })}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
           />
 
@@ -541,16 +616,25 @@ export default function AdminDashboard({
             {packages.map((pkg) => (
               <div
                 key={pkg.id}
-                className="flex items-center justify-between p-4 rounded-2xl bg-[#F4F7F8] border border-slate-200/70"
+                className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#F4F7F8] border border-slate-200/70"
               >
-                <div>
-                  <span className="text-xs font-bold text-[#0D6E6E]">
-                    {pkg.category} • {pkg.id}
-                  </span>
-                  <h4 className="font-bold text-slate-900">{pkg.title}</h4>
-                  <p className="text-xs text-slate-500">
-                    Quad: {pkg.priceQuad} • {pkg.distance}
-                  </p>
+                <div className="flex items-center gap-3.5">
+                  {pkg.imageUrl && (
+                    <img
+                      src={pkg.imageUrl}
+                      alt={pkg.title}
+                      className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0"
+                    />
+                  )}
+                  <div>
+                    <span className="text-xs font-bold text-[#0D6E6E]">
+                      {pkg.category} • {pkg.id}
+                    </span>
+                    <h4 className="font-bold text-slate-900">{pkg.title}</h4>
+                    <p className="text-xs text-slate-500">
+                      Quad: {pkg.priceQuad} • {pkg.distance}
+                    </p>
+                  </div>
                 </div>
                 <button
                   onClick={() => onDeletePackage(pkg.id)}
