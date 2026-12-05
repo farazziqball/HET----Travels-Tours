@@ -19,6 +19,9 @@ public class TravelPackage {
     private String priceDouble;
     private boolean popular;
 
+    @Column(columnDefinition = "TEXT")
+    private String imageUrl;
+
     @ElementCollection(fetch = FetchType.EAGER)
     private List<String> features;
 
@@ -44,6 +47,8 @@ public class TravelPackage {
     public void setPriceDouble(String priceDouble) { this.priceDouble = priceDouble; }
     public boolean isPopular() { return popular; }
     public void setPopular(boolean popular) { this.popular = popular; }
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
     public List<String> getFeatures() { return features; }
     public void setFeatures(List<String> features) { this.features = features; }
 }
