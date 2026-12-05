@@ -99,13 +99,29 @@ export default function App() {
   };
 
   const handleDeletePackage = async (id) => {
+    const targetPkg = packages.find((p) => p.id === id);
     setPackages((prev) => prev.filter((p) => p.id !== id));
+
     try {
       await fetch(`${API_BASE}/packages/${id}`, {
         method: "DELETE",
       });
+
+      if (targetPkg) {
+        const relatedBookings = bookings.filter(
+          (b) => b.packageTitle === targetPkg.title,
+        );
+        setBookings((prev) =>
+          prev.filter((b) => b.packageTitle !== targetPkg.title),
+        );
+        for (const b of relatedBookings) {
+          await fetch(`${API_BASE}/bookings/${b.bookingId}`, {
+            method: "DELETE",
+          });
+        }
+      }
     } catch (err) {
-      console.error("Failed to delete package:", err);
+      console.error("Failed to delete package and its bookings:", err);
     }
   };
 
