@@ -171,6 +171,7 @@ export default function AdminDashboard({
           pnr: "7NDIJT",
         },
       ],
+      routePlan: "KHI - JED - MAKKAH - MADINAH - MAKKAH - JED - KHI",
       makkahContact: "Irfan / Arsalan",
       makkahPhone: "+966538656549",
       madinahContact: "Masood Sahab",
@@ -313,6 +314,8 @@ export default function AdminDashboard({
           pnr: "7NDIJT",
         },
       ],
+      routePlan:
+        parsed.routePlan || "KHI - JED - MAKKAH - MADINAH - MAKKAH - JED - KHI",
       makkahContact: parsed.makkahContact || "Irfan / Arsalan",
       makkahPhone: parsed.makkahPhone || "+966538656549",
       madinahContact: parsed.madinahContact || "Masood Sahab",
@@ -562,7 +565,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* Manual Add Booking Modal (With Dynamic All-Pilgrims Form & "Sharing" Option) */}
+      {/* Manual Add Booking Modal */}
       {showManualModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
@@ -587,7 +590,6 @@ export default function AdminDashboard({
               </button>
             </div>
 
-            {/* Package & Group Summary Controls */}
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -707,7 +709,6 @@ export default function AdminDashboard({
               </div>
             </div>
 
-            {/* Dynamic All Pilgrims Details Section */}
             <div className="space-y-3 bg-[#F4F7F8] p-4 rounded-2xl border border-slate-200">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D6E6E]">
@@ -1022,6 +1023,30 @@ export default function AdminDashboard({
                   />
                 </div>
               ))}
+            </div>
+
+            {/* Transport Route */}
+            <div className="space-y-2">
+              <h4 className="text-sm font-extrabold text-slate-800">
+                4. Transport Route Plan
+              </h4>
+              <input
+                type="text"
+                required
+                placeholder="e.g. KHI - MED - MAKKAH - JED - KHI"
+                value={voucherForm.routePlan}
+                onChange={(e) =>
+                  setVoucherForm({
+                    ...voucherForm,
+                    routePlan: e.target.value.toUpperCase(),
+                  })
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold uppercase"
+              />
+              <p className="text-[11px] text-slate-500">
+                Cities ko dash (-) se alag likhein, jaise: KHI - MED - MAKKAH -
+                JED - KHI
+              </p>
             </div>
 
             <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
