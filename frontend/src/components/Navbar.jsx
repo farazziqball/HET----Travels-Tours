@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { Menu, X, Lock, LogOut } from "lucide-react";
+import { Menu, X, Lock, LogOut, LayoutDashboard } from "lucide-react";
 
 export default function Navbar({ isAuthenticated, onLogout }) {
   const [open, setOpen] = useState(false);
@@ -52,12 +52,20 @@ export default function Navbar({ isAuthenticated, onLogout }) {
         {/* Desktop Actions */}
         <div className="hidden md:flex items-center gap-3">
           {isAuthenticated ? (
-            <button
-              onClick={onLogout}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
-            >
-              <LogOut className="w-3.5 h-3.5 text-red-600" /> Sign Out
-            </button>
+            <>
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-[#0D6E6E] bg-[#0D6E6E]/10 hover:bg-[#0D6E6E]/20 transition"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" /> Admin Panel
+              </Link>
+              <button
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+              >
+                <LogOut className="w-3.5 h-3.5 text-red-600" /> Sign Out
+              </button>
+            </>
           ) : (
             <Link
               to="/login"
@@ -101,17 +109,26 @@ export default function Navbar({ isAuthenticated, onLogout }) {
               {item.label}
             </NavLink>
           ))}
-          <div className="pt-2 border-t border-slate-100 flex items-center gap-3">
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
             {isAuthenticated ? (
-              <button
-                onClick={() => {
-                  onLogout();
-                  setOpen(false);
-                }}
-                className="flex-1 text-center py-2.5 rounded-full bg-slate-100 text-xs font-bold text-red-600"
-              >
-                Sign Out
-              </button>
+              <>
+                <Link
+                  to="/admin"
+                  onClick={() => setOpen(false)}
+                  className="flex-1 text-center py-2.5 rounded-full bg-[#0D6E6E]/10 text-xs font-bold text-[#0D6E6E]"
+                >
+                  Admin Panel
+                </Link>
+                <button
+                  onClick={() => {
+                    onLogout();
+                    setOpen(false);
+                  }}
+                  className="flex-1 text-center py-2.5 rounded-full bg-slate-100 text-xs font-bold text-red-600"
+                >
+                  Sign Out
+                </button>
+              </>
             ) : (
               <Link
                 to="/login"
