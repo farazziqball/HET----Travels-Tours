@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Navigate, Link } from "react-router-dom";
+import Tesseract from "tesseract.js";
 import {
   Plus,
   Trash2,
@@ -10,6 +11,8 @@ import {
   Save,
   UserPlus,
   ImagePlus,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 
 export default function AdminDashboard({
@@ -35,6 +38,9 @@ export default function AdminDashboard({
     imageUrl: "",
   });
 
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanStatus, setScanStatus] = useState("");
+
   // Manual Add Booking Modal State
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualBooking, setManualBooking] = useState({
@@ -55,25 +61,129 @@ export default function AdminDashboard({
     return <Navigate to="/login" replace />;
   }
 
-  // Compress & convert uploaded package flyer picture to Base64
+  // Extract package details from scanned OCR text
+  const parsePackageFromText = (rawText) => {
+    const cleanText = rawText.replace(/\r/g, "\n");
+    const lines = cleanText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 2);
+
+    const lower = cleanText.toLowerCase();
+
+    // 1. Detect Category (Hajj vs Umrah)
+    const category = lower.includes("hajj") ? "Hajj" : "Umrah";
+
+    // 2. Detect Duration (e.g. 14 Days, 21 Days, 28 Days)
+    const daysMatch = cleanText.match(/(\d{1,2})\s*(days|day|nights)/i);
+    const duration = daysMatch ? `${daysMatch[1]} Days` : "14 Days";
+
+    // 3. Detect Title from top meaningful line
+    const titleCandidate =
+      lines.find((l) =>
+        /(umrah|hajj|package|economy|executive|ramadan|star|days)/i.test(l),
+      ) ||
+      lines[0] ||
+      `${duration} ${category} Package`;
+
+    // 4. Detect Haram Distance if mentioned (e.g. 500m, 700m)
+    const distMatch = cleanText.match(/(\d{2,4}\s*m(?:eters)?)/i);
+    const distance = distMatch
+      ? `${distMatch[1]} from Haram`
+      : "700m – 800m from Haram";
+
+    // 5. Extract Prices (Quad / Triple / Double or standalone numbers like 245,000)
+    const formatPkr = (val) => {
+      const digits = val.replace(/[^\d]/g, "");
+      if (!digits) return "";
+      return `PKR ${Number(digits).toLocaleString("en-US")}`;
+    };
+
+    const quadMatch = cleanText.match(/quad[^\d]{0,15}([\d,]{5,7})/i);
+    const tripleMatch = cleanText.match(/triple[^\d]{0,15}([\d,]{5,7})/i);
+    const doubleMatch = cleanText.match(/double[^\d]{0,15}([\d,]{5,7})/i);
+
+    // Fallback: grab all 6-digit numbers (typical PKR package prices e.g. 245,000)
+    const allPrices = [
+      ...cleanText.matchAll(/\b([1-9]\d{2}[,\s]?\d{3})\b/g),
+    ].map((m) => formatPkr(m[1]));
+
+    const priceQuad = quadMatch ? formatPkr(quadMatch[1]) : allPrices[0] || "";
+    const priceTriple = tripleMatch
+      ? formatPkr(tripleMatch[1])
+      : allPrices[1] || priceQuad;
+    const priceDouble = doubleMatch
+      ? formatPkr(doubleMatch[1])
+      : allPrices[2] || priceTriple;
+
+    const urduTitle =
+      category === "Hajj"
+        ? `${daysMatch ? daysMatch[1] : "40"} روزہ حج پیکج`
+        : `${daysMatch ? daysMatch[1] : "14"} روزہ عمرہ پیکج`;
+
+    return {
+      category,
+      duration,
+      title: titleCandidate.slice(0, 60),
+      urduTitle,
+      distance,
+      priceQuad,
+      priceTriple,
+      priceDouble,
+    };
+  };
+
+  // Compress image & run OCR text extraction automatically
   const handlePackageImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setIsScanning(true);
+    setScanStatus("Scanning picture text...");
+
     const reader = new FileReader();
     reader.onload = (event) => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const canvas = document.createElement("canvas");
-        const maxWidth = 900;
+        const maxWidth = 1000;
         const scale = img.width > maxWidth ? maxWidth / img.width : 1;
         canvas.width = img.width * scale;
         canvas.height = img.height * scale;
 
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+
         setNewPkg((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
+
+        try {
+          const result = await Tesseract.recognize(compressedDataUrl, "eng");
+          const extracted = parsePackageFromText(result.data.text || "");
+
+          setNewPkg((prev) => ({
+            ...prev,
+            imageUrl: compressedDataUrl,
+            category: extracted.category,
+            duration: extracted.duration,
+            title: extracted.title || prev.title,
+            urduTitle: extracted.urduTitle || prev.urduTitle,
+            distance: extracted.distance,
+            priceQuad: extracted.priceQuad || prev.priceQuad,
+            priceTriple: extracted.priceTriple || prev.priceTriple,
+            priceDouble: extracted.priceDouble || prev.priceDouble,
+          }));
+          setScanStatus(
+            "Details auto-filled from picture! Please verify below.",
+          );
+        } catch (err) {
+          console.error("OCR error:", err);
+          setScanStatus(
+            "Picture uploaded. Please verify or fill details below.",
+          );
+        } finally {
+          setIsScanning(false);
+        }
       };
       img.src = event.target.result;
     };
@@ -237,6 +347,9 @@ export default function AdminDashboard({
     const created = {
       id: `PKG-${Math.floor(300 + Math.random() * 600)}`,
       ...newPkg,
+      priceQuad: newPkg.priceQuad || "As per Flyer",
+      priceTriple: newPkg.priceTriple || "As per Flyer",
+      priceDouble: newPkg.priceDouble || "As per Flyer",
       popular: false,
       features: [
         "Direct Return Flight Ticket",
@@ -257,6 +370,7 @@ export default function AdminDashboard({
       priceDouble: "",
       imageUrl: "",
     });
+    setScanStatus("");
   };
 
   const openVoucherEditor = (booking) => {
@@ -478,18 +592,27 @@ export default function AdminDashboard({
             Add New Package
           </h3>
 
-          {/* Package Picture / Flyer Upload */}
+          {/* Package Picture / Flyer Upload with Auto-OCR */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Package Flyer / Picture (Optional)
+              Upload Package Picture (Auto-Extracts Details)
             </label>
-            <label className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#0D6E6E] bg-[#F4F7F8] cursor-pointer text-xs font-semibold text-slate-700 transition">
-              <ImagePlus className="w-4 h-4 text-[#0D6E6E]" />
-              <span>
-                {newPkg.imageUrl
-                  ? "Change Package Picture"
-                  : "Choose Package Picture (JPG / PNG)"}
-              </span>
+            <label className="flex items-center justify-center gap-2 w-full px-4 py-3.5 rounded-xl border-2 border-dashed border-[#0D6E6E]/50 hover:border-[#0D6E6E] bg-[#EDF5F5]/60 cursor-pointer text-xs font-bold text-[#0D6E6E] transition">
+              {isScanning ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Reading Package Details from Picture...</span>
+                </>
+              ) : (
+                <>
+                  <ImagePlus className="w-4 h-4" />
+                  <span>
+                    {newPkg.imageUrl
+                      ? "Change Package Picture"
+                      : "Upload Flyer Picture (Auto-Fill Form)"}
+                  </span>
+                </>
+              )}
               <input
                 type="file"
                 accept="image/*"
@@ -497,6 +620,13 @@ export default function AdminDashboard({
                 className="hidden"
               />
             </label>
+
+            {scanStatus && (
+              <p className="mt-1.5 text-[11px] font-semibold text-[#0D6E6E] flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" /> {scanStatus}
+              </p>
+            )}
+
             {newPkg.imageUrl && (
               <div className="mt-2 relative rounded-xl overflow-hidden border border-slate-200">
                 <img
@@ -506,7 +636,10 @@ export default function AdminDashboard({
                 />
                 <button
                   type="button"
-                  onClick={() => setNewPkg({ ...newPkg, imageUrl: "" })}
+                  onClick={() => {
+                    setNewPkg({ ...newPkg, imageUrl: "" });
+                    setScanStatus("");
+                  }}
                   className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-black"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -570,7 +703,6 @@ export default function AdminDashboard({
           <div className="grid grid-cols-3 gap-2">
             <input
               type="text"
-              required
               placeholder="Quad PKR"
               value={newPkg.priceQuad}
               onChange={(e) =>
@@ -580,7 +712,6 @@ export default function AdminDashboard({
             />
             <input
               type="text"
-              required
               placeholder="Triple PKR"
               value={newPkg.priceTriple}
               onChange={(e) =>
@@ -590,7 +721,6 @@ export default function AdminDashboard({
             />
             <input
               type="text"
-              required
               placeholder="Double PKR"
               value={newPkg.priceDouble}
               onChange={(e) =>
@@ -602,7 +732,8 @@ export default function AdminDashboard({
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#0D6E6E] text-white text-sm font-semibold hover:bg-[#0A5757] transition"
+            disabled={isScanning}
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#0D6E6E] text-white text-sm font-semibold hover:bg-[#0A5757] disabled:opacity-50 transition"
           >
             <Plus className="w-4 h-4" /> Publish Package
           </button>
