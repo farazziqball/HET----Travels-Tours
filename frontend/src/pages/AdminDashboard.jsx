@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Navigate, Link } from "react-router-dom";
 import {
   Plus,
@@ -20,6 +20,7 @@ export default function AdminDashboard({
   onDeletePackage,
   bookings,
   onAddBooking,
+  onDeleteBooking,
   onUpdateBookingStatus,
   onSaveVoucher,
 }) {
@@ -39,13 +40,23 @@ export default function AdminDashboard({
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualBooking, setManualBooking] = useState({
     phone: "",
-    packageTitle: packages[0]?.title || "14 Days Executive Umrah",
+    packageTitle: packages[0]?.title || "",
     roomType: "Sharing",
     passengers: 1,
     travelMonth: "January 2026",
     status: "Confirmed",
     pilgrimsList: [{ name: "", passport: "", gender: "MALE", type: "ADT" }],
   });
+
+  // Sync manualBooking.packageTitle when packages change
+  useEffect(() => {
+    if (packages.length > 0 && !manualBooking.packageTitle) {
+      setManualBooking((prev) => ({
+        ...prev,
+        packageTitle: packages[0].title,
+      }));
+    }
+  }, [packages]);
 
   // Voucher Editor Modal State
   const [editingBooking, setEditingBooking] = useState(null);
@@ -55,7 +66,7 @@ export default function AdminDashboard({
     return <Navigate to="/login" replace />;
   }
 
-  // Compress uploaded flyer picture cleanly (no OCR guesswork)
+  // Compress uploaded flyer picture cleanly
   const handlePackageImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -117,6 +128,8 @@ export default function AdminDashboard({
 
   const handleCreateManualBooking = async (e) => {
     e.preventDefault();
+    if (packages.length === 0 || !manualBooking.packageTitle) return;
+
     const generatedId = `HT-2026-${Math.floor(100 + Math.random() * 899)}`;
     const today = new Date().toISOString().split("T")[0];
 
@@ -223,7 +236,7 @@ export default function AdminDashboard({
     setShowManualModal(false);
     setManualBooking({
       phone: "",
-      packageTitle: packages[0]?.title || "14 Days Executive Umrah",
+      packageTitle: packages[0]?.title || "",
       roomType: "Sharing",
       passengers: 1,
       travelMonth: "January 2026",
@@ -412,8 +425,20 @@ export default function AdminDashboard({
             </p>
           </div>
           <button
-            onClick={() => setShowManualModal(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold shadow-xs transition"
+            disabled={packages.length === 0}
+            onClick={() => {
+              setManualBooking((prev) => ({
+                ...prev,
+                packageTitle: packages[0]?.title || "",
+              }));
+              setShowManualModal(true);
+            }}
+            title={
+              packages.length === 0
+                ? "Add at least 1 package first"
+                : "Add Manual Booking"
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition"
           >
             <UserPlus className="w-4 h-4" /> + Manual Add Booking
           </button>
@@ -446,7 +471,8 @@ export default function AdminDashboard({
                       </p>
                     </td>
                     <td className="py-3.5 pr-4 font-medium text-slate-700">
-                      {b.packageTitle} ({b.passengers} {b.roomType})
+                      {b.packageTitle || "No Package"} ({b.passengers}{" "}
+                      {b.roomType})
                     </td>
                     <td className="py-3.5 pr-4">
                       <select
@@ -462,26 +488,35 @@ export default function AdminDashboard({
                       </select>
                     </td>
                     <td className="py-3.5 pr-4 text-right">
-                      {isConfirmed ? (
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            onClick={() => openVoucherEditor(b)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
-                          >
-                            <FileText className="w-3.5 h-3.5" /> Edit Details
-                          </button>
-                          <Link
-                            to={`/voucher/${b.bookingId}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold transition"
-                          >
-                            <QrCode className="w-3.5 h-3.5" /> QR Voucher
-                          </Link>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic">
-                          Confirm ticket first
-                        </span>
-                      )}
+                      <div className="inline-flex items-center justify-end gap-2">
+                        {isConfirmed ? (
+                          <>
+                            <button
+                              onClick={() => openVoucherEditor(b)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
+                            >
+                              <FileText className="w-3.5 h-3.5" /> Edit Details
+                            </button>
+                            <Link
+                              to={`/voucher/${b.bookingId}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold transition"
+                            >
+                              <QrCode className="w-3.5 h-3.5" /> QR Voucher
+                            </Link>
+                          </>
+                        ) : (
+                          <span className="text-xs text-slate-400 italic mr-1">
+                            Confirm ticket first
+                          </span>
+                        )}
+                        <button
+                          onClick={() => onDeleteBooking(b.bookingId)}
+                          className="p-2 rounded-full text-red-600 hover:bg-red-50 transition"
+                          title="Delete Booking"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -719,6 +754,7 @@ export default function AdminDashboard({
                   Select Package *
                 </label>
                 <select
+                  required
                   value={manualBooking.packageTitle}
                   onChange={(e) =>
                     setManualBooking({
