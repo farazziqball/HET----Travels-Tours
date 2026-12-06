@@ -10,24 +10,7 @@ import {
   Save,
   UserPlus,
   ImagePlus,
-  Loader2,
-  Sparkles,
 } from "lucide-react";
-
-// Load Tesseract OCR dynamically from CDN (avoids Vite/Rolldown build errors)
-const loadTesseract = () =>
-  new Promise((resolve, reject) => {
-    if (window.Tesseract) {
-      resolve(window.Tesseract);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src =
-      "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-    script.onload = () => resolve(window.Tesseract);
-    script.onerror = reject;
-    document.head.appendChild(script);
-  });
 
 export default function AdminDashboard({
   isAuthenticated,
@@ -44,16 +27,13 @@ export default function AdminDashboard({
     category: "Umrah",
     title: "",
     urduTitle: "",
-    duration: "14 Days",
-    distance: "700m – 800m from Haram",
+    duration: "",
+    distance: "",
     priceQuad: "",
     priceTriple: "",
     priceDouble: "",
     imageUrl: "",
   });
-
-  const [isScanning, setIsScanning] = useState(false);
-  const [scanStatus, setScanStatus] = useState("");
 
   // Manual Add Booking Modal State
   const [showManualModal, setShowManualModal] = useState(false);
@@ -75,116 +55,15 @@ export default function AdminDashboard({
     return <Navigate to="/login" replace />;
   }
 
-  // Smart extraction for Hajj & Umrah flyers (handles Urdu headers & multi-line prices)
-  const parsePackageFromText = (rawText) => {
-    const cleanText = rawText.replace(/\r/g, "\n");
-    const lines = cleanText
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.length > 2);
-
-    const lower = cleanText.toLowerCase();
-
-    // 1. Detect Category
-    const category = lower.includes("hajj") ? "Hajj" : "Umrah";
-
-    // 2. Detect Total Package Days (pick the largest number e.g. 20 Days over hotel 12 Days / 07 Days)
-    const allDaysMatches = [
-      ...cleanText.matchAll(/\b(\d{1,2})\s*(?:days|day)\b/gi),
-    ]
-      .map((m) => Number(m[1]))
-      .filter((n) => n >= 5 && n <= 45);
-    const totalDays =
-      allDaysMatches.length > 0 ? Math.max(...allDaysMatches) : 14;
-    const duration = `${totalDays} Days`;
-
-    // 3. Clean Title (avoid picking "(12 Days) (07 Days)" or noisy OCR symbols)
-    const validTitleLine = lines.find(
-      (l) =>
-        /(umrah|hajj|package|economy|executive|ramadan|shawwal|star)/i.test(
-          l,
-        ) &&
-        !/\(\d+\s*days?\)/i.test(l) &&
-        l.replace(/[^a-zA-Z]/g, "").length >= 5,
-    );
-    const title = validTitleLine
-      ? validTitleLine.slice(0, 55)
-      : `${totalDays} Days ${category} Package`;
-
-    // 4. Detect Haram Distances (e.g. 700 MTR & 800 MTR)
-    const distMatches = [
-      ...cleanText.matchAll(/\b(\d{2,4})\s*(?:mtr|m|meters)\b/gi),
-    ].map((m) => `${m[1]}m`);
-    const distance =
-      distMatches.length >= 2
-        ? `Makkah ${distMatches[0]} • Madinah ${distMatches[1]}`
-        : distMatches.length === 1
-          ? `${distMatches[0]} from Haram`
-          : "700m – 800m from Haram";
-
-    // 5. Extract Prices accurately (handles prices on the same line OR the line right below QUAD/TRIPLE/DOUBLE)
-    const formatPkr = (digits) => {
-      const cleanDigits = String(digits).replace(/[^\d]/g, "");
-      if (!cleanDigits || cleanDigits.length < 5) return "";
-      return `PKR ${Number(cleanDigits).toLocaleString("en-US")}`;
-    };
-
-    const findPriceAfterKeyword = (keyword) => {
-      const regex = new RegExp(
-        `${keyword}[\\s\\S]{0,45}?\\b([1-9]\\d{2}[,\\s]?\\d{3})\\b`,
-        "i",
-      );
-      const match = cleanText.match(regex);
-      return match ? formatPkr(match[1]) : "";
-    };
-
-    const allPrices = [
-      ...cleanText.matchAll(/\b([1-9]\d{2}[,\s]?\d{3})\b/g),
-    ].map((m) => formatPkr(m[1]));
-
-    const quadFound = findPriceAfterKeyword("quad");
-    const tripleFound = findPriceAfterKeyword("triple");
-    const doubleFound = findPriceAfterKeyword("double");
-
-    // If SHARING is also present (4 prices total), skip the first price if keyword match missed
-    const fallbackOffset =
-      lower.includes("sharing") && allPrices.length >= 4 ? 1 : 0;
-
-    const priceQuad = quadFound || allPrices[fallbackOffset] || "";
-    const priceTriple =
-      tripleFound || allPrices[fallbackOffset + 1] || priceQuad;
-    const priceDouble =
-      doubleFound || allPrices[fallbackOffset + 2] || priceTriple;
-
-    const urduTitle =
-      category === "Hajj"
-        ? `${totalDays} روزہ حج پیکج`
-        : `${totalDays} روزہ عمرہ پیکج`;
-
-    return {
-      category,
-      duration,
-      title,
-      urduTitle,
-      distance,
-      priceQuad,
-      priceTriple,
-      priceDouble,
-    };
-  };
-
-  // Compress image & run OCR text extraction automatically
+  // Compress uploaded flyer picture cleanly (no OCR guesswork)
   const handlePackageImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setIsScanning(true);
-    setScanStatus("Scanning picture text...");
-
     const reader = new FileReader();
     reader.onload = (event) => {
       const img = new Image();
-      img.onload = async () => {
+      img.onload = () => {
         const canvas = document.createElement("canvas");
         const maxWidth = 1000;
         const scale = img.width > maxWidth ? maxWidth / img.width : 1;
@@ -196,35 +75,6 @@ export default function AdminDashboard({
         const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
 
         setNewPkg((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
-
-        try {
-          const Tesseract = await loadTesseract();
-          const result = await Tesseract.recognize(compressedDataUrl, "eng");
-          const extracted = parsePackageFromText(result.data.text || "");
-
-          setNewPkg((prev) => ({
-            ...prev,
-            imageUrl: compressedDataUrl,
-            category: extracted.category,
-            duration: extracted.duration,
-            title: extracted.title || prev.title,
-            urduTitle: extracted.urduTitle || prev.urduTitle,
-            distance: extracted.distance,
-            priceQuad: extracted.priceQuad || prev.priceQuad,
-            priceTriple: extracted.priceTriple || prev.priceTriple,
-            priceDouble: extracted.priceDouble || prev.priceDouble,
-          }));
-          setScanStatus(
-            "Details auto-filled from picture! Please verify below.",
-          );
-        } catch (err) {
-          console.error("OCR error:", err);
-          setScanStatus(
-            "Picture uploaded. Please verify or fill details below.",
-          );
-        } finally {
-          setIsScanning(false);
-        }
       };
       img.src = event.target.result;
     };
@@ -384,12 +234,30 @@ export default function AdminDashboard({
 
   const handleCreatePackage = (e) => {
     e.preventDefault();
+    const hasImage = Boolean(newPkg.imageUrl);
+    const defaultUrdu =
+      newPkg.category === "Hajj" ? "خصوصی حج پیکج" : "خصوصی عمرہ پیکج";
+
     const created = {
       id: `PKG-${Math.floor(300 + Math.random() * 600)}`,
-      ...newPkg,
-      priceQuad: newPkg.priceQuad || "As per Flyer",
-      priceTriple: newPkg.priceTriple || "As per Flyer",
-      priceDouble: newPkg.priceDouble || "As per Flyer",
+      category: newPkg.category,
+      title:
+        newPkg.title.trim() ||
+        (hasImage
+          ? `${newPkg.category} Flyer Package`
+          : `14 Days ${newPkg.category} Package`),
+      urduTitle: newPkg.urduTitle.trim() || defaultUrdu,
+      duration:
+        newPkg.duration.trim() || (hasImage ? "See Flyer" : "14 Days"),
+      distance:
+        newPkg.distance.trim() ||
+        (hasImage ? "Details in Flyer" : "700m – 800m from Haram"),
+      priceQuad: newPkg.priceQuad.trim() || (hasImage ? "As per Flyer" : ""),
+      priceTriple:
+        newPkg.priceTriple.trim() || (hasImage ? "As per Flyer" : ""),
+      priceDouble:
+        newPkg.priceDouble.trim() || (hasImage ? "As per Flyer" : ""),
+      imageUrl: newPkg.imageUrl,
       popular: false,
       features: [
         "Direct Return Flight Ticket",
@@ -398,19 +266,19 @@ export default function AdminDashboard({
         "AC Transport & Ziyarat",
       ],
     };
+
     onAddPackage(created);
     setNewPkg({
       category: "Umrah",
       title: "",
       urduTitle: "",
-      duration: "14 Days",
-      distance: "700m – 800m from Haram",
+      duration: "",
+      distance: "",
       priceQuad: "",
       priceTriple: "",
       priceDouble: "",
       imageUrl: "",
     });
-    setScanStatus("");
   };
 
   const openVoucherEditor = (booking) => {
@@ -510,6 +378,8 @@ export default function AdminDashboard({
     await onSaveVoucher(editingBooking.bookingId, JSON.stringify(voucherForm));
     setEditingBooking(null);
   };
+
+  const hasImage = Boolean(newPkg.imageUrl);
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-12 space-y-10">
@@ -622,37 +492,31 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* Add & Manage Packages */}
+      {/* Add & Manage Packages (Supports BOTH Flyer Picture OR Manual Text Entry) */}
       <div className="grid lg:grid-cols-12 gap-8">
         <form
           onSubmit={handleCreatePackage}
           className="lg:col-span-5 bg-white rounded-3xl p-7 border border-slate-200 space-y-4 self-start"
         >
-          <h3 className="text-lg font-extrabold text-slate-900">
-            Add New Package
-          </h3>
-
-          {/* Package Picture / Flyer Upload with Auto-OCR */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Upload Package Picture (Auto-Extracts Details)
-            </label>
+            <h3 className="text-lg font-extrabold text-slate-900">
+              Add New Package
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Upload a designed flyer picture (no extra typing needed), OR leave
+              picture empty and fill details manually.
+            </p>
+          </div>
+
+          {/* Optional Flyer Picture Upload */}
+          <div>
             <label className="flex items-center justify-center gap-2 w-full px-4 py-3.5 rounded-xl border-2 border-dashed border-[#0D6E6E]/50 hover:border-[#0D6E6E] bg-[#EDF5F5]/60 cursor-pointer text-xs font-bold text-[#0D6E6E] transition">
-              {isScanning ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Reading Package Details from Picture...</span>
-                </>
-              ) : (
-                <>
-                  <ImagePlus className="w-4 h-4" />
-                  <span>
-                    {newPkg.imageUrl
-                      ? "Change Package Picture"
-                      : "Upload Flyer Picture (Auto-Fill Form)"}
-                  </span>
-                </>
-              )}
+              <ImagePlus className="w-4 h-4" />
+              <span>
+                {hasImage
+                  ? "Change Package Flyer Picture"
+                  : "Upload Flyer Picture (Optional)"}
+              </span>
               <input
                 type="file"
                 accept="image/*"
@@ -661,25 +525,16 @@ export default function AdminDashboard({
               />
             </label>
 
-            {scanStatus && (
-              <p className="mt-1.5 text-[11px] font-semibold text-[#0D6E6E] flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" /> {scanStatus}
-              </p>
-            )}
-
-            {newPkg.imageUrl && (
-              <div className="mt-2 relative rounded-xl overflow-hidden border border-slate-200">
+            {hasImage && (
+              <div className="mt-2.5 relative rounded-xl overflow-hidden border border-slate-200">
                 <img
                   src={newPkg.imageUrl}
                   alt="Package Preview"
-                  className="w-full max-h-44 object-cover"
+                  className="w-full max-h-52 object-cover"
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    setNewPkg({ ...newPkg, imageUrl: "" });
-                    setScanStatus("");
-                  }}
+                  onClick={() => setNewPkg({ ...newPkg, imageUrl: "" })}
                   className="absolute top-2 right-2 p-1 rounded-full bg-black/60 text-white hover:bg-black"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -701,8 +556,10 @@ export default function AdminDashboard({
             </select>
             <input
               type="text"
-              required
-              placeholder="Duration (e.g. 14 Days)"
+              required={!hasImage}
+              placeholder={
+                hasImage ? "Duration (Optional)" : "Duration (e.g. 20 Days) *"
+              }
               value={newPkg.duration}
               onChange={(e) =>
                 setNewPkg({ ...newPkg, duration: e.target.value })
@@ -714,7 +571,7 @@ export default function AdminDashboard({
           <input
             type="text"
             required
-            placeholder="Package Title (English)"
+            placeholder="Package Name (e.g. 20 Days Shawwal Umrah) *"
             value={newPkg.title}
             onChange={(e) => setNewPkg({ ...newPkg, title: e.target.value })}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
@@ -722,8 +579,12 @@ export default function AdminDashboard({
 
           <input
             type="text"
-            required
-            placeholder="Urdu Title (اردو عنوان)"
+            required={!hasImage}
+            placeholder={
+              hasImage
+                ? "Urdu Title (Optional)"
+                : "Urdu Title (e.g. 20 روزہ عمرہ پیکج) *"
+            }
             value={newPkg.urduTitle}
             onChange={(e) =>
               setNewPkg({ ...newPkg, urduTitle: e.target.value })
@@ -733,17 +594,24 @@ export default function AdminDashboard({
 
           <input
             type="text"
-            required
-            placeholder="Haram Distance (e.g. 700m – 800m from Haram)"
+            required={!hasImage}
+            placeholder={
+              hasImage
+                ? "Hotel Distance (Optional)"
+                : "Hotel Distance (e.g. 700m – 800m from Haram) *"
+            }
             value={newPkg.distance}
-            onChange={(e) => setNewPkg({ ...newPkg, distance: e.target.value })}
+            onChange={(e) =>
+              setNewPkg({ ...newPkg, distance: e.target.value })
+            }
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
           />
 
           <div className="grid grid-cols-3 gap-2">
             <input
               type="text"
-              placeholder="Quad PKR"
+              required={!hasImage}
+              placeholder={hasImage ? "Quad (Opt)" : "Quad PKR *"}
               value={newPkg.priceQuad}
               onChange={(e) =>
                 setNewPkg({ ...newPkg, priceQuad: e.target.value })
@@ -752,7 +620,8 @@ export default function AdminDashboard({
             />
             <input
               type="text"
-              placeholder="Triple PKR"
+              required={!hasImage}
+              placeholder={hasImage ? "Triple (Opt)" : "Triple PKR *"}
               value={newPkg.priceTriple}
               onChange={(e) =>
                 setNewPkg({ ...newPkg, priceTriple: e.target.value })
@@ -761,7 +630,8 @@ export default function AdminDashboard({
             />
             <input
               type="text"
-              placeholder="Double PKR"
+              required={!hasImage}
+              placeholder={hasImage ? "Double (Opt)" : "Double PKR *"}
               value={newPkg.priceDouble}
               onChange={(e) =>
                 setNewPkg({ ...newPkg, priceDouble: e.target.value })
@@ -772,8 +642,7 @@ export default function AdminDashboard({
 
           <button
             type="submit"
-            disabled={isScanning}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#0D6E6E] text-white text-sm font-semibold hover:bg-[#0A5757] disabled:opacity-50 transition"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#0D6E6E] text-white text-sm font-semibold hover:bg-[#0A5757] transition"
           >
             <Plus className="w-4 h-4" /> Publish Package
           </button>
@@ -803,7 +672,9 @@ export default function AdminDashboard({
                     </span>
                     <h4 className="font-bold text-slate-900">{pkg.title}</h4>
                     <p className="text-xs text-slate-500">
-                      Quad: {pkg.priceQuad} • {pkg.distance}
+                      {pkg.priceQuad && pkg.priceQuad !== "As per Flyer"
+                        ? `Quad: ${pkg.priceQuad} • ${pkg.distance}`
+                        : "Designed Flyer Package"}
                     </p>
                   </div>
                 </div>
