@@ -75,7 +75,7 @@ export default function AdminDashboard({
     return <Navigate to="/login" replace />;
   }
 
-  // Extract package details from scanned OCR text
+  // Smart extraction for Hajj & Umrah flyers (handles Urdu headers & multi-line prices)
   const parsePackageFromText = (rawText) => {
     const cleanText = rawText.replace(/\r/g, "\n");
     const lines = cleanText
@@ -85,53 +85,86 @@ export default function AdminDashboard({
 
     const lower = cleanText.toLowerCase();
 
+    // 1. Detect Category
     const category = lower.includes("hajj") ? "Hajj" : "Umrah";
-    const daysMatch = cleanText.match(/(\d{1,2})\s*(days|day|nights)/i);
-    const duration = daysMatch ? `${daysMatch[1]} Days` : "14 Days";
 
-    const titleCandidate =
-      lines.find((l) =>
-        /(umrah|hajj|package|economy|executive|ramadan|star|days)/i.test(l),
-      ) ||
-      lines[0] ||
-      `${duration} ${category} Package`;
+    // 2. Detect Total Package Days (pick the largest number e.g. 20 Days over hotel 12 Days / 07 Days)
+    const allDaysMatches = [
+      ...cleanText.matchAll(/\b(\d{1,2})\s*(?:days|day)\b/gi),
+    ]
+      .map((m) => Number(m[1]))
+      .filter((n) => n >= 5 && n <= 45);
+    const totalDays =
+      allDaysMatches.length > 0 ? Math.max(...allDaysMatches) : 14;
+    const duration = `${totalDays} Days`;
 
-    const distMatch = cleanText.match(/(\d{2,4}\s*m(?:eters)?)/i);
-    const distance = distMatch
-      ? `${distMatch[1]} from Haram`
-      : "700m – 800m from Haram";
+    // 3. Clean Title (avoid picking "(12 Days) (07 Days)" or noisy OCR symbols)
+    const validTitleLine = lines.find(
+      (l) =>
+        /(umrah|hajj|package|economy|executive|ramadan|shawwal|star)/i.test(
+          l,
+        ) &&
+        !/\(\d+\s*days?\)/i.test(l) &&
+        l.replace(/[^a-zA-Z]/g, "").length >= 5,
+    );
+    const title = validTitleLine
+      ? validTitleLine.slice(0, 55)
+      : `${totalDays} Days ${category} Package`;
 
-    const formatPkr = (val) => {
-      const digits = val.replace(/[^\d]/g, "");
-      if (!digits) return "";
-      return `PKR ${Number(digits).toLocaleString("en-US")}`;
+    // 4. Detect Haram Distances (e.g. 700 MTR & 800 MTR)
+    const distMatches = [
+      ...cleanText.matchAll(/\b(\d{2,4})\s*(?:mtr|m|meters)\b/gi),
+    ].map((m) => `${m[1]}m`);
+    const distance =
+      distMatches.length >= 2
+        ? `Makkah ${distMatches[0]} • Madinah ${distMatches[1]}`
+        : distMatches.length === 1
+          ? `${distMatches[0]} from Haram`
+          : "700m – 800m from Haram";
+
+    // 5. Extract Prices accurately (handles prices on the same line OR the line right below QUAD/TRIPLE/DOUBLE)
+    const formatPkr = (digits) => {
+      const cleanDigits = String(digits).replace(/[^\d]/g, "");
+      if (!cleanDigits || cleanDigits.length < 5) return "";
+      return `PKR ${Number(cleanDigits).toLocaleString("en-US")}`;
     };
 
-    const quadMatch = cleanText.match(/quad[^\d]{0,15}([\d,]{5,7})/i);
-    const tripleMatch = cleanText.match(/triple[^\d]{0,15}([\d,]{5,7})/i);
-    const doubleMatch = cleanText.match(/double[^\d]{0,15}([\d,]{5,7})/i);
+    const findPriceAfterKeyword = (keyword) => {
+      const regex = new RegExp(
+        `${keyword}[\\s\\S]{0,45}?\\b([1-9]\\d{2}[,\\s]?\\d{3})\\b`,
+        "i",
+      );
+      const match = cleanText.match(regex);
+      return match ? formatPkr(match[1]) : "";
+    };
 
     const allPrices = [
       ...cleanText.matchAll(/\b([1-9]\d{2}[,\s]?\d{3})\b/g),
     ].map((m) => formatPkr(m[1]));
 
-    const priceQuad = quadMatch ? formatPkr(quadMatch[1]) : allPrices[0] || "";
-    const priceTriple = tripleMatch
-      ? formatPkr(tripleMatch[1])
-      : allPrices[1] || priceQuad;
-    const priceDouble = doubleMatch
-      ? formatPkr(doubleMatch[1])
-      : allPrices[2] || priceTriple;
+    const quadFound = findPriceAfterKeyword("quad");
+    const tripleFound = findPriceAfterKeyword("triple");
+    const doubleFound = findPriceAfterKeyword("double");
+
+    // If SHARING is also present (4 prices total), skip the first price if keyword match missed
+    const fallbackOffset =
+      lower.includes("sharing") && allPrices.length >= 4 ? 1 : 0;
+
+    const priceQuad = quadFound || allPrices[fallbackOffset] || "";
+    const priceTriple =
+      tripleFound || allPrices[fallbackOffset + 1] || priceQuad;
+    const priceDouble =
+      doubleFound || allPrices[fallbackOffset + 2] || priceTriple;
 
     const urduTitle =
       category === "Hajj"
-        ? `${daysMatch ? daysMatch[1] : "40"} روزہ حج پیکج`
-        : `${daysMatch ? daysMatch[1] : "14"} روزہ عمرہ پیکج`;
+        ? `${totalDays} روزہ حج پیکج`
+        : `${totalDays} روزہ عمرہ پیکج`;
 
     return {
       category,
       duration,
-      title: titleCandidate.slice(0, 60),
+      title,
       urduTitle,
       distance,
       priceQuad,
