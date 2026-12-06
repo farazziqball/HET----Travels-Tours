@@ -45,7 +45,7 @@ export default function App() {
 
           for (const b of dbBookings) {
             const titleKey = (b.packageTitle || "").trim().toLowerCase();
-            if (activeTitles.has(titleKey)) {
+            if (titleKey && activeTitles.has(titleKey)) {
               validBookings.push(b);
             } else {
               orphanBookings.push(b);
@@ -54,7 +54,7 @@ export default function App() {
 
           setBookings(validBookings);
 
-          // Automatically delete orphan bookings from database
+          // Automatically delete orphan/empty-package bookings from database
           for (const orphan of orphanBookings) {
             fetch(`${API_BASE}/bookings/${orphan.bookingId}`, {
               method: "DELETE",
@@ -70,6 +70,7 @@ export default function App() {
   }, []);
 
   const handleAddBooking = async (newBooking) => {
+    if (!newBooking.packageTitle || !newBooking.packageTitle.trim()) return;
     setBookings((prev) => [newBooking, ...prev]);
     try {
       await fetch(`${API_BASE}/bookings`, {
@@ -79,6 +80,17 @@ export default function App() {
       });
     } catch (err) {
       console.error("Failed to save booking:", err);
+    }
+  };
+
+  const handleDeleteBooking = async (bookingId) => {
+    setBookings((prev) => prev.filter((b) => b.bookingId !== bookingId));
+    try {
+      await fetch(`${API_BASE}/bookings/${bookingId}`, {
+        method: "DELETE",
+      });
+    } catch (err) {
+      console.error("Failed to delete booking:", err);
     }
   };
 
@@ -198,6 +210,7 @@ export default function App() {
                   onDeletePackage={handleDeletePackage}
                   bookings={bookings}
                   onAddBooking={handleAddBooking}
+                  onDeleteBooking={handleDeleteBooking}
                   onUpdateBookingStatus={handleUpdateBookingStatus}
                   onSaveVoucher={handleSaveVoucher}
                 />
