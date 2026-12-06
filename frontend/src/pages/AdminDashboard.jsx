@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Navigate, Link } from "react-router-dom";
-import Tesseract from "tesseract.js";
 import {
   Plus,
   Trash2,
@@ -14,6 +13,21 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
+
+// Load Tesseract OCR dynamically from CDN (avoids Vite/Rolldown build errors)
+const loadTesseract = () =>
+  new Promise((resolve, reject) => {
+    if (window.Tesseract) {
+      resolve(window.Tesseract);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src =
+      "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.onload = () => resolve(window.Tesseract);
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
 
 export default function AdminDashboard({
   isAuthenticated,
@@ -71,14 +85,10 @@ export default function AdminDashboard({
 
     const lower = cleanText.toLowerCase();
 
-    // 1. Detect Category (Hajj vs Umrah)
     const category = lower.includes("hajj") ? "Hajj" : "Umrah";
-
-    // 2. Detect Duration (e.g. 14 Days, 21 Days, 28 Days)
     const daysMatch = cleanText.match(/(\d{1,2})\s*(days|day|nights)/i);
     const duration = daysMatch ? `${daysMatch[1]} Days` : "14 Days";
 
-    // 3. Detect Title from top meaningful line
     const titleCandidate =
       lines.find((l) =>
         /(umrah|hajj|package|economy|executive|ramadan|star|days)/i.test(l),
@@ -86,13 +96,11 @@ export default function AdminDashboard({
       lines[0] ||
       `${duration} ${category} Package`;
 
-    // 4. Detect Haram Distance if mentioned (e.g. 500m, 700m)
     const distMatch = cleanText.match(/(\d{2,4}\s*m(?:eters)?)/i);
     const distance = distMatch
       ? `${distMatch[1]} from Haram`
       : "700m – 800m from Haram";
 
-    // 5. Extract Prices (Quad / Triple / Double or standalone numbers like 245,000)
     const formatPkr = (val) => {
       const digits = val.replace(/[^\d]/g, "");
       if (!digits) return "";
@@ -103,7 +111,6 @@ export default function AdminDashboard({
     const tripleMatch = cleanText.match(/triple[^\d]{0,15}([\d,]{5,7})/i);
     const doubleMatch = cleanText.match(/double[^\d]{0,15}([\d,]{5,7})/i);
 
-    // Fallback: grab all 6-digit numbers (typical PKR package prices e.g. 245,000)
     const allPrices = [
       ...cleanText.matchAll(/\b([1-9]\d{2}[,\s]?\d{3})\b/g),
     ].map((m) => formatPkr(m[1]));
@@ -158,6 +165,7 @@ export default function AdminDashboard({
         setNewPkg((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
 
         try {
+          const Tesseract = await loadTesseract();
           const result = await Tesseract.recognize(compressedDataUrl, "eng");
           const extracted = parsePackageFromText(result.data.text || "");
 
@@ -190,7 +198,6 @@ export default function AdminDashboard({
     reader.readAsDataURL(file);
   };
 
-  // Adjust pilgrimsList array dynamically when Total Pilgrims count changes
   const handleTotalPilgrimsChange = (count) => {
     const safeCount = Math.max(1, Math.min(20, Number(count) || 1));
     const currentList = [...manualBooking.pilgrimsList];
