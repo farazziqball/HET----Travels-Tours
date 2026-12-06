@@ -247,8 +247,7 @@ export default function AdminDashboard({
           ? `${newPkg.category} Flyer Package`
           : `14 Days ${newPkg.category} Package`),
       urduTitle: newPkg.urduTitle.trim() || defaultUrdu,
-      duration:
-        newPkg.duration.trim() || (hasImage ? "See Flyer" : "14 Days"),
+      duration: newPkg.duration.trim() || (hasImage ? "See Flyer" : "14 Days"),
       distance:
         newPkg.distance.trim() ||
         (hasImage ? "Details in Flyer" : "700m – 800m from Haram"),
@@ -601,9 +600,7 @@ export default function AdminDashboard({
                 : "Hotel Distance (e.g. 700m – 800m from Haram) *"
             }
             value={newPkg.distance}
-            onChange={(e) =>
-              setNewPkg({ ...newPkg, distance: e.target.value })
-            }
+            onChange={(e) => setNewPkg({ ...newPkg, distance: e.target.value })}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
           />
 
