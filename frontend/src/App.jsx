@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Component } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import BismillahSplash from "./components/BismillahSplash";
 import Navbar from "./components/Navbar";
@@ -15,12 +15,38 @@ const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
 const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
 
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+          <div className="max-w-lg w-full bg-white border border-red-200 rounded-2xl p-6 shadow-sm space-y-2">
+            <h2 className="text-lg font-extrabold text-red-700">
+              Application Error
+            </h2>
+            <pre className="text-xs text-slate-700 whitespace-pre-wrap break-words">
+              {String(this.state.error?.message || this.state.error)}
+            </pre>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [packages, setPackages] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  // Load Packages & Bookings, and automatically remove bookings whose package no longer exists
   useEffect(() => {
     const loadDatabaseData = async () => {
       try {
@@ -31,14 +57,16 @@ export default function App() {
 
         let dbPackages = [];
         if (pkgRes.ok) {
-          dbPackages = await pkgRes.json();
+          const rawPackages = await pkgRes.json();
+          dbPackages = Array.isArray(rawPackages) ? rawPackages : [];
           setPackages(dbPackages);
         }
 
         if (bookRes.ok) {
-          const dbBookings = await bookRes.json();
+          const rawBookings = await bookRes.json();
+          const dbBookings = Array.isArray(rawBookings) ? rawBookings : [];
           const activeTitles = new Set(
-            dbPackages.map((p) => p.title.trim().toLowerCase()),
+            dbPackages.map((p) => (p.title || "").trim().toLowerCase()),
           );
 
           const validBookings = [];
@@ -55,7 +83,6 @@ export default function App() {
 
           setBookings(validBookings);
 
-          // Automatically delete orphan/empty-package bookings from database
           for (const orphan of orphanBookings) {
             fetch(`${API_BASE}/bookings/${orphan.bookingId}`, {
               method: "DELETE",
@@ -148,7 +175,7 @@ export default function App() {
       });
 
       if (targetPkg) {
-        const targetTitle = targetPkg.title.trim().toLowerCase();
+        const targetTitle = (targetPkg.title || "").trim().toLowerCase();
         const relatedBookings = bookings.filter(
           (b) => (b.packageTitle || "").trim().toLowerCase() === targetTitle,
         );
@@ -169,59 +196,64 @@ export default function App() {
   };
 
   return (
-    <BrowserRouter>
-      <BismillahSplash />
-      <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col">
-        <Navbar
-          isAuthenticated={isAuthenticated}
-          onLogout={() => setIsAuthenticated(false)}
-        />
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route
-              path="/packages"
-              element={<PackagesPage packages={packages} />}
-            />
-            <Route
-              path="/book"
-              element={
-                <BookingPage
-                  packages={packages}
-                  onAddBooking={handleAddBooking}
-                />
-              }
-            />
-            <Route path="/track" element={<TrackPage bookings={bookings} />} />
-            <Route
-              path="/voucher/:bookingId"
-              element={<VoucherPage bookings={bookings} />}
-            />
-            <Route
-              path="/login"
-              element={<LoginPage onLogin={setIsAuthenticated} />}
-            />
-            <Route
-              path="/admin"
-              element={
-                <AdminDashboard
-                  isAuthenticated={isAuthenticated}
-                  onLogout={() => setIsAuthenticated(false)}
-                  packages={packages}
-                  onAddPackage={handleAddPackage}
-                  onDeletePackage={handleDeletePackage}
-                  bookings={bookings}
-                  onAddBooking={handleAddBooking}
-                  onDeleteBooking={handleDeleteBooking}
-                  onUpdateBookingStatus={handleUpdateBookingStatus}
-                  onSaveVoucher={handleSaveVoucher}
-                />
-              }
-            />
-          </Routes>
-        </main>
-        <Footer />
-      </div>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <BismillahSplash />
+        <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col">
+          <Navbar
+            isAuthenticated={isAuthenticated}
+            onLogout={() => setIsAuthenticated(false)}
+          />
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route
+                path="/packages"
+                element={<PackagesPage packages={packages} />}
+              />
+              <Route
+                path="/book"
+                element={
+                  <BookingPage
+                    packages={packages}
+                    onAddBooking={handleAddBooking}
+                  />
+                }
+              />
+              <Route
+                path="/track"
+                element={<TrackPage bookings={bookings} />}
+              />
+              <Route
+                path="/voucher/:bookingId"
+                element={<VoucherPage bookings={bookings} />}
+              />
+              <Route
+                path="/login"
+                element={<LoginPage onLogin={setIsAuthenticated} />}
+              />
+              <Route
+                path="/admin"
+                element={
+                  <AdminDashboard
+                    isAuthenticated={isAuthenticated}
+                    onLogout={() => setIsAuthenticated(false)}
+                    packages={packages}
+                    onAddPackage={handleAddPackage}
+                    onDeletePackage={handleDeletePackage}
+                    bookings={bookings}
+                    onAddBooking={handleAddBooking}
+                    onDeleteBooking={handleDeleteBooking}
+                    onUpdateBookingStatus={handleUpdateBookingStatus}
+                    onSaveVoucher={handleSaveVoucher}
+                  />
+                }
+              />
+            </Routes>
+          </main>
+          <Footer />
+        </div>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
