@@ -26,8 +26,11 @@ export default function Navbar({ isAuthenticated, onLogout }) {
             <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 block leading-none">
               Haramain-e-Tayyaba
             </span>
-            <span className="text-[11px] font-semibold tracking-wider text-[#0D6E6E] uppercase mt-1 block">
-              حج و عمرہ سروسز • Travel & Tours
+            <span className="text-[11px] font-semibold tracking-wider text-[#0D6E6E] uppercase mt-1 flex items-center gap-1.5">
+              <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+                حج و عمرہ سروسز
+              </span>
+              <span>• Travel & Tours</span>
             </span>
           </div>
         </Link>
@@ -76,9 +79,12 @@ export default function Navbar({ isAuthenticated, onLogout }) {
           )}
           <Link
             to="/book"
-            className="px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-semibold shadow-xs transition"
+            className="px-5 py-2 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5"
           >
-            بکنگ کریں • Book Now
+            <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+              بکنگ کریں
+            </span>
+            <span>• Book Now</span>
           </Link>
         </div>
 
