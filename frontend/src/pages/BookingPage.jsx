@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import {
   CheckCircle2,
@@ -17,7 +17,7 @@ export default function BookingPage({ packages, onAddBooking }) {
     fullName: "",
     phone: "",
     cnic: "",
-    packageTitle: queryPkg || (packages[0]?.title ?? ""),
+    packageTitle: "",
     roomType: "Quad Sharing",
     passengers: 1,
     travelMonth: "January 2026",
@@ -25,26 +25,18 @@ export default function BookingPage({ packages, onAddBooking }) {
 
   const [submittedBooking, setSubmittedBooking] = useState(null);
 
-  useEffect(() => {
-    if (packages.length === 0) {
-      setForm((prev) => ({ ...prev, packageTitle: "" }));
-      return;
-    }
-
-    const matched = packages.find((p) => p.title === queryPkg);
-    if (matched) {
-      setForm((prev) => ({ ...prev, packageTitle: matched.title }));
-    } else if (
-      !form.packageTitle ||
-      !packages.some((p) => p.title === form.packageTitle)
-    ) {
-      setForm((prev) => ({ ...prev, packageTitle: packages[0].title }));
-    }
-  }, [packages, queryPkg]);
+  const activePackageTitle =
+    packages.length === 0
+      ? ""
+      : packages.some((p) => p.title === form.packageTitle)
+        ? form.packageTitle
+        : packages.some((p) => p.title === queryPkg)
+          ? queryPkg
+          : packages[0].title;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (packages.length === 0 || !form.packageTitle.trim()) {
+    if (packages.length === 0 || !activePackageTitle.trim()) {
       return;
     }
 
@@ -52,6 +44,7 @@ export default function BookingPage({ packages, onAddBooking }) {
     const newRecord = {
       bookingId: `HT-2026-${randomNum}`,
       ...form,
+      packageTitle: activePackageTitle,
       status: "Pending Verification",
       createdAt: new Date().toISOString().split("T")[0],
     };
@@ -242,7 +235,7 @@ export default function BookingPage({ packages, onAddBooking }) {
             <select
               required
               disabled={!hasPackages}
-              value={form.packageTitle}
+              value={activePackageTitle}
               onChange={(e) =>
                 setForm({ ...form, packageTitle: e.target.value })
               }
@@ -313,7 +306,7 @@ export default function BookingPage({ packages, onAddBooking }) {
 
         <button
           type="submit"
-          disabled={!hasPackages || !form.packageTitle}
+          disabled={!hasPackages || !activePackageTitle}
           className="w-full py-3 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-md transition inline-flex items-center justify-center gap-2"
         >
           <span>Submit Booking Request •</span>
