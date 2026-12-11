@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, CheckCircle2, Clock, FileCheck2, QrCode } from "lucide-react";
+import {
+  Search,
+  CheckCircle2,
+  Clock,
+  FileCheck2,
+  QrCode,
+  Plane,
+  Building2,
+  Car,
+  ShieldCheck,
+} from "lucide-react";
 
 export default function TrackPage({ bookings }) {
   const [query, setQuery] = useState("");
@@ -34,7 +44,7 @@ export default function TrackPage({ bookings }) {
           </span>
         </span>
         <h2 className="text-3xl font-extrabold text-slate-900">
-          Track Your Booking & Visa Status
+          Track Your Booking, Services & Visa Arrival
         </h2>
         <p className="text-sm text-slate-600">
           Enter your complete Booking ID (e.g.{" "}
@@ -73,12 +83,48 @@ export default function TrackPage({ bookings }) {
             </div>
           ) : (
             results.map((item) => {
-              const isConfirmed =
-                item.status === "Confirmed" || item.status === "Visa Issued";
+              let wf = {};
+              try {
+                if (item.workflowJson) wf = JSON.parse(item.workflowJson);
+              } catch {
+                wf = {};
+              }
+              const prog = wf.adminProgress || {};
+
+              // QR Voucher unlocks strictly after Visa Arrival / Documents Submitted
+              const isVisaArrived =
+                item.status === "Visa Arrived" ||
+                item.status === "Documents Submitted" ||
+                item.status === "Visa Issued" ||
+                prog.visaArrived === true;
+
+              const steps = [
+                {
+                  label: "Flight Tickets",
+                  done: prog.ticketBooked || isVisaArrived,
+                  icon: Plane,
+                },
+                {
+                  label: "Hotel Bookings",
+                  done: prog.hotelBooked || isVisaArrived,
+                  icon: Building2,
+                },
+                {
+                  label: "Transportation",
+                  done: prog.transportBooked || isVisaArrived,
+                  icon: Car,
+                },
+                {
+                  label: "Visa Arrived",
+                  done: isVisaArrived,
+                  icon: ShieldCheck,
+                },
+              ];
+
               return (
                 <div
                   key={item.bookingId}
-                  className="bg-white rounded-3xl p-7 border border-slate-200 shadow-xs space-y-4"
+                  className="bg-white rounded-3xl p-7 border border-slate-200 shadow-xs space-y-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                     <div>
@@ -91,17 +137,13 @@ export default function TrackPage({ bookings }) {
                     </div>
                     <span
                       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold ${
-                        item.status === "Visa Issued"
+                        isVisaArrived
                           ? "bg-emerald-100 text-emerald-800"
-                          : item.status === "Confirmed"
-                            ? "bg-teal-100 text-teal-800"
-                            : "bg-amber-100 text-amber-800"
+                          : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {item.status === "Visa Issued" ? (
+                      {isVisaArrived ? (
                         <FileCheck2 className="w-3.5 h-3.5" />
-                      ) : item.status === "Confirmed" ? (
-                        <CheckCircle2 className="w-3.5 h-3.5" />
                       ) : (
                         <Clock className="w-3.5 h-3.5" />
                       )}
@@ -130,18 +172,57 @@ export default function TrackPage({ bookings }) {
                     </div>
                   </div>
 
-                  {isConfirmed && (
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                      <p className="text-xs text-slate-500">
-                        Your official Hotel & Flight E-Voucher with QR code is
-                        ready.
+                  {/* Live 4-Stage Processing Pipeline */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                    {steps.map((st, idx) => {
+                      const Icon = st.icon;
+                      return (
+                        <div
+                          key={idx}
+                          className={`p-3 rounded-2xl border text-xs flex flex-col gap-1 ${
+                            st.done
+                              ? "bg-emerald-50/80 border-emerald-200 text-emerald-900"
+                              : "bg-slate-50 border-slate-200/80 text-slate-500"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <Icon
+                              className={`w-4 h-4 ${st.done ? "text-emerald-600" : "text-slate-400"}`}
+                            />
+                            {st.done ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Clock className="w-3.5 h-3.5 text-amber-500" />
+                            )}
+                          </div>
+                          <span className="font-bold mt-1">{st.label}</span>
+                          <span className="text-[10px]">
+                            {st.done ? "Completed" : "In Progress"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {isVisaArrived ? (
+                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs font-medium text-emerald-800">
+                        Alhamdulillah! Your Visa has arrived and all travel
+                        documents (QR E-Voucher) are ready.
                       </p>
                       <Link
                         to={`/voucher/${item.bookingId}`}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold shadow-2xs transition shrink-0"
                       >
-                        <QrCode className="w-4 h-4" /> View Official Voucher
+                        <QrCode className="w-4 h-4" /> View & Print Documents
                       </Link>
+                    </div>
+                  ) : (
+                    <div className="pt-3 border-t border-slate-100">
+                      <p className="text-xs text-slate-500">
+                        Your official QR E-Voucher & final travel documents will
+                        appear here automatically as soon as your Visa arrives.
+                      </p>
                     </div>
                   )}
                 </div>
