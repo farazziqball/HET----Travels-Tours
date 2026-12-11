@@ -48,16 +48,7 @@ export default function AdminDashboard({
     pilgrimsList: [{ name: "", passport: "", gender: "MALE", type: "ADT" }],
   });
 
-  // Sync manualBooking.packageTitle when packages change
-  useEffect(() => {
-    if (packages.length > 0 && !manualBooking.packageTitle) {
-      setManualBooking((prev) => ({
-        ...prev,
-        packageTitle: packages[0].title,
-      }));
-    }
-  }, [packages]);
-
+  
   // Voucher Editor Modal State
   const [editingBooking, setEditingBooking] = useState(null);
   const [voucherForm, setVoucherForm] = useState(null);
