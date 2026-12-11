@@ -9,6 +9,7 @@ import TrackPage from "./pages/TrackPage";
 import LoginPage from "./pages/LoginPage";
 import AdminDashboard from "./pages/AdminDashboard";
 import VoucherPage from "./pages/VoucherPage";
+import BismillahSplash from "./components/BismillahSplash";
 
 const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
