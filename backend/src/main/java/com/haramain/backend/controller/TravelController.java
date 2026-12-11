@@ -8,8 +8,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api")
@@ -17,109 +20,122 @@ import java.util.Map;
 public class TravelController {
 
     @Autowired
-    private PackageRepository packageRepo;
+    private PackageRepository packageRepository;
 
     @Autowired
-    private BookingRepository bookingRepo;
+    private BookingRepository bookingRepository;
 
-    // --- PACKAGES ---
+    private boolean isPackageExpired(TravelPackage pkg) {
+        if (pkg.getLastDate() == null || pkg.getLastDate().trim().isEmpty()) {
+            return false;
+        }
+        try {
+            LocalDate expiry = LocalDate.parse(pkg.getLastDate().trim());
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Karachi"));
+            return today.isAfter(expiry);
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
+    // Customer Display: Only non-expired active packages
     @GetMapping("/packages")
-    public List<TravelPackage> getAllPackages() {
-        return packageRepo.findAll();
+    public List<TravelPackage> getActivePackages() {
+        return packageRepository.findAll()
+                .stream()
+                .filter(pkg -> !isPackageExpired(pkg))
+                .collect(Collectors.toList());
+    }
+
+    // Admin History & Management: All packages (active + expired)
+    @GetMapping("/packages/all")
+    public List<TravelPackage> getAllPackagesForAdmin() {
+        return packageRepository.findAll();
     }
 
     @PostMapping("/packages")
     public TravelPackage createPackage(@RequestBody TravelPackage pkg) {
-        return packageRepo.save(pkg);
+        return packageRepository.save(pkg);
     }
 
-    @PutMapping("/packages/{id}")
-    public ResponseEntity<TravelPackage> updatePackage(@PathVariable String id, @RequestBody TravelPackage updated) {
-        return packageRepo.findById(id).map(pkg -> {
-            pkg.setTitle(updated.getTitle());
-            pkg.setUrduTitle(updated.getUrduTitle());
-            pkg.setCategory(updated.getCategory());
-            pkg.setDuration(updated.getDuration());
-            pkg.setDistance(updated.getDistance());
-            pkg.setPriceQuad(updated.getPriceQuad());
-            pkg.setPriceTriple(updated.getPriceTriple());
-            pkg.setPriceDouble(updated.getPriceDouble());
-            pkg.setLastDate(updated.getLastDate());
-            if (updated.getImageUrl() != null) {
-                pkg.setImageUrl(updated.getImageUrl());
-            }
-            return ResponseEntity.ok(packageRepo.save(pkg));
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
+    // Delete from display without wiping booking history
     @DeleteMapping("/packages/{id}")
     public ResponseEntity<Void> deletePackage(@PathVariable String id) {
-        if (packageRepo.existsById(id)) {
-            packageRepo.deleteById(id);
+        if (packageRepository.existsById(id)) {
+            packageRepository.deleteById(id);
             return ResponseEntity.ok().build();
         }
         return ResponseEntity.notFound().build();
     }
 
-    // --- BOOKINGS ---
-
     @GetMapping("/bookings")
     public List<Booking> getAllBookings() {
-        return bookingRepo.findAll();
+        return bookingRepository.findAll();
     }
 
-    @GetMapping("/bookings/{id}")
-    public ResponseEntity<Booking> getBookingById(@PathVariable String id) {
-        return bookingRepo.findById(id)
+    @GetMapping("/bookings/{bookingId}")
+    public ResponseEntity<Booking> getBookingById(@PathVariable String bookingId) {
+        return bookingRepository.findById(bookingId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/bookings")
-    public Booking createBooking(@RequestBody Booking booking) {
-        return bookingRepo.save(booking);
+    public ResponseEntity<?> createBooking(@RequestBody Booking booking) {
+        if (booking.getPackageTitle() == null || booking.getPackageTitle().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Package selection is required.");
+        }
+        return ResponseEntity.ok(bookingRepository.save(booking));
     }
 
-    @PatchMapping("/bookings/{id}/status")
+    @PatchMapping("/bookings/{bookingId}/status")
     public ResponseEntity<Booking> updateBookingStatus(
-            @PathVariable String id,
+            @PathVariable String bookingId,
             @RequestBody Map<String, String> payload) {
-        return bookingRepo.findById(id).map(booking -> {
-            booking.setStatus(payload.get("status"));
-            return ResponseEntity.ok(bookingRepo.save(booking));
-        }).orElse(ResponseEntity.notFound().build());
+        return bookingRepository.findById(bookingId)
+                .map(booking -> {
+                    booking.setStatus(payload.get("status"));
+                    return ResponseEntity.ok(bookingRepository.save(booking));
+                })
+                .orElse(ResponseEntity.notFound().build());
     }
 
-    @PutMapping("/bookings/{id}/workflow")
+    @PatchMapping("/bookings/{bookingId}/workflow")
     public ResponseEntity<Booking> updateBookingWorkflow(
-            @PathVariable String id,
+            @PathVariable String bookingId,
             @RequestBody Map<String, String> payload) {
-        return bookingRepo.findById(id).map(booking -> {
-            if (payload.containsKey("status")) {
-                booking.setStatus(payload.get("status"));
-            }
-            if (payload.containsKey("workflowJson")) {
-                booking.setWorkflowJson(payload.get("workflowJson"));
-            }
-            return ResponseEntity.ok(bookingRepo.save(booking));
-        }).orElse(ResponseEntity.notFound().build());
+        return bookingRepository.findById(bookingId)
+                .map(booking -> {
+                    if (payload.containsKey("workflowJson")) {
+                        booking.setWorkflowJson(payload.get("workflowJson"));
+                    }
+                    if (payload.containsKey("status")) {
+                        booking.setStatus(payload.get("status"));
+                    }
+                    if (payload.containsKey("voucherJson")) {
+                        booking.setVoucherJson(payload.get("voucherJson"));
+                    }
+                    return ResponseEntity.ok(bookingRepository.save(booking));
+                })
+                .orElse(ResponseEntity.notFound().build());
     }
 
-    @PutMapping("/bookings/{id}/voucher")
-    public ResponseEntity<Booking> updateBookingVoucher(
-            @PathVariable String id,
+    @PutMapping("/bookings/{bookingId}/voucher")
+    public ResponseEntity<Booking> updateVoucherDetails(
+            @PathVariable String bookingId,
             @RequestBody Map<String, String> payload) {
-        return bookingRepo.findById(id).map(booking -> {
-            booking.setVoucherJson(payload.get("voucherJson"));
-            return ResponseEntity.ok(bookingRepo.save(booking));
-        }).orElse(ResponseEntity.notFound().build());
+        return bookingRepository.findById(bookingId)
+                .map(booking -> {
+                    booking.setVoucherJson(payload.get("voucherJson"));
+                    return ResponseEntity.ok(bookingRepository.save(booking));
+                })
+                .orElse(ResponseEntity.notFound().build());
     }
 
-    @DeleteMapping("/bookings/{id}")
-    public ResponseEntity<Void> deleteBooking(@PathVariable String id) {
-        if (bookingRepo.existsById(id)) {
-            bookingRepo.deleteById(id);
+    @DeleteMapping("/bookings/{bookingId}")
+    public ResponseEntity<Void> deleteBooking(@PathVariable String bookingId) {
+        if (bookingRepository.existsById(bookingId)) {
+            bookingRepository.deleteById(bookingId);
             return ResponseEntity.ok().build();
         }
         return ResponseEntity.notFound().build();
