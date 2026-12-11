@@ -31,7 +31,7 @@ class ErrorBoundary extends Component {
             <h2 className="text-lg font-extrabold text-red-700">
               Application Error
             </h2>
-            <pre className="text-xs text-slate-700 whitespace-pre-wrap break-words">
+            <pre className="text-xs text-slate-700 whitespace-pre-wrap wrap-break-words">
               {String(this.state.error?.message || this.state.error)}
             </pre>
           </div>
