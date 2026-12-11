@@ -1,41 +1,29 @@
 package com.haramain.backend.controller;
 
-import java.util.List;
-import java.util.Map;
-
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.haramain.backend.model.Booking;
 import com.haramain.backend.model.TravelPackage;
 import com.haramain.backend.repository.BookingRepository;
 import com.haramain.backend.repository.PackageRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = {
-    "http://localhost:5173",
-    "https://haramain-e-tayyaba-frontend.up.railway.app"
-})
+@CrossOrigin(origins = "*")
 public class TravelController {
 
-    private final PackageRepository packageRepo;
-    private final BookingRepository bookingRepo;
+    @Autowired
+    private PackageRepository packageRepo;
 
-    public TravelController(PackageRepository packageRepo, BookingRepository bookingRepo) {
-        this.packageRepo = packageRepo;
-        this.bookingRepo = bookingRepo;
-    }
+    @Autowired
+    private BookingRepository bookingRepo;
 
-    // --- PACKAGES APIs ---
+    // --- PACKAGES ---
+
     @GetMapping("/packages")
     public List<TravelPackage> getAllPackages() {
         return packageRepo.findAll();
@@ -46,22 +34,46 @@ public class TravelController {
         return packageRepo.save(pkg);
     }
 
-    @DeleteMapping("/packages/{id}")
-    public void deletePackage(@PathVariable String id) {
-        packageRepo.findById(id).ifPresent(pkg -> {
-            String targetTitle = pkg.getTitle() != null ? pkg.getTitle().trim().toLowerCase() : "";
-            List<Booking> related = bookingRepo.findAll().stream()
-                .filter(b -> b.getPackageTitle() != null && b.getPackageTitle().trim().toLowerCase().equals(targetTitle))
-                .toList();
-            bookingRepo.deleteAll(related);
-        });
-        packageRepo.deleteById(id);
+    @PutMapping("/packages/{id}")
+    public ResponseEntity<TravelPackage> updatePackage(@PathVariable String id, @RequestBody TravelPackage updated) {
+        return packageRepo.findById(id).map(pkg -> {
+            pkg.setTitle(updated.getTitle());
+            pkg.setUrduTitle(updated.getUrduTitle());
+            pkg.setCategory(updated.getCategory());
+            pkg.setDuration(updated.getDuration());
+            pkg.setDistance(updated.getDistance());
+            pkg.setPriceQuad(updated.getPriceQuad());
+            pkg.setPriceTriple(updated.getPriceTriple());
+            pkg.setPriceDouble(updated.getPriceDouble());
+            pkg.setLastDate(updated.getLastDate());
+            if (updated.getImageUrl() != null) {
+                pkg.setImageUrl(updated.getImageUrl());
+            }
+            return ResponseEntity.ok(packageRepo.save(pkg));
+        }).orElse(ResponseEntity.notFound().build());
     }
 
-    // --- BOOKINGS APIs ---
+    @DeleteMapping("/packages/{id}")
+    public ResponseEntity<Void> deletePackage(@PathVariable String id) {
+        if (packageRepo.existsById(id)) {
+            packageRepo.deleteById(id);
+            return ResponseEntity.ok().build();
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    // --- BOOKINGS ---
+
     @GetMapping("/bookings")
     public List<Booking> getAllBookings() {
         return bookingRepo.findAll();
+    }
+
+    @GetMapping("/bookings/{id}")
+    public ResponseEntity<Booking> getBookingById(@PathVariable String id) {
+        return bookingRepo.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/bookings")
@@ -69,29 +81,47 @@ public class TravelController {
         return bookingRepo.save(booking);
     }
 
-    @DeleteMapping("/bookings/{bookingId}")
-    public void deleteBooking(@PathVariable String bookingId) {
-        if (bookingRepo.existsById(bookingId)) {
-            bookingRepo.deleteById(bookingId);
+    @PatchMapping("/bookings/{id}/status")
+    public ResponseEntity<Booking> updateBookingStatus(
+            @PathVariable String id,
+            @RequestBody Map<String, String> payload) {
+        return bookingRepo.findById(id).map(booking -> {
+            booking.setStatus(payload.get("status"));
+            return ResponseEntity.ok(bookingRepo.save(booking));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/bookings/{id}/workflow")
+    public ResponseEntity<Booking> updateBookingWorkflow(
+            @PathVariable String id,
+            @RequestBody Map<String, String> payload) {
+        return bookingRepo.findById(id).map(booking -> {
+            if (payload.containsKey("status")) {
+                booking.setStatus(payload.get("status"));
+            }
+            if (payload.containsKey("workflowJson")) {
+                booking.setWorkflowJson(payload.get("workflowJson"));
+            }
+            return ResponseEntity.ok(bookingRepo.save(booking));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/bookings/{id}/voucher")
+    public ResponseEntity<Booking> updateBookingVoucher(
+            @PathVariable String id,
+            @RequestBody Map<String, String> payload) {
+        return bookingRepo.findById(id).map(booking -> {
+            booking.setVoucherJson(payload.get("voucherJson"));
+            return ResponseEntity.ok(bookingRepo.save(booking));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/bookings/{id}")
+    public ResponseEntity<Void> deleteBooking(@PathVariable String id) {
+        if (bookingRepo.existsById(id)) {
+            bookingRepo.deleteById(id);
+            return ResponseEntity.ok().build();
         }
-    }
-
-    @PatchMapping("/bookings/{bookingId}/status")
-    public Booking updateBookingStatus(@PathVariable String bookingId, @RequestBody Map<String, String> body) {
-        Booking b = bookingRepo.findById(bookingId).orElseThrow();
-        b.setStatus(body.get("status"));
-        return bookingRepo.save(b);
-    }
-
-    @GetMapping("/bookings/{bookingId}")
-    public Booking getBookingById(@PathVariable String bookingId) {
-        return bookingRepo.findById(bookingId).orElseThrow();
-    }
-
-    @PutMapping("/bookings/{bookingId}/voucher")
-    public Booking saveVoucher(@PathVariable String bookingId, @RequestBody Map<String, String> body) {
-        Booking b = bookingRepo.findById(bookingId).orElseThrow();
-        b.setVoucherJson(body.get("voucherJson"));
-        return bookingRepo.save(b);
+        return ResponseEntity.notFound().build();
     }
 }
