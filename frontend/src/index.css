@@ -6,10 +6,10 @@ body {
   font-family: "Inter", system-ui, sans-serif;
 }
 
-/* Bold Nastaliq + Thick White Sticker Outline (Headings & Banners) */
+/* Regular Nastaliq + Thick White Sticker Outline (Headings & Banners) */
 .urdu-sticker {
   font-family: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "Amiri", serif;
-  font-weight: 700;
+  font-weight: 400 !important;
   color: #0b1315;
   line-height: 2;
   letter-spacing: 0;
@@ -23,10 +23,10 @@ body {
     0px 3px 8px rgba(0, 0, 0, 0.28);
 }
 
-/* Bold Nastaliq + Clean White Sticker Outline (Subtitles, Badges, Buttons & Cards) */
+/* Regular Nastaliq + Clean White Sticker Outline (Subtitles, Badges, Buttons & Cards) */
 .urdu-sticker-sm {
   font-family: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "Amiri", serif;
-  font-weight: 700;
+  font-weight: 400 !important;
   color: #0b1315;
   line-height: 1.95;
   letter-spacing: 0;
