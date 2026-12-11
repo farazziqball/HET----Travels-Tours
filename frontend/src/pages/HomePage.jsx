@@ -251,7 +251,11 @@ export default function HomePage() {
               7, 14, 21 & 28 days Umrah packages for individuals and families
               with comfortable hotels in Makkah & Madinah.
             </p>
-            <p className="urdu-sticker-sm text-sm pt-1" dir="rtl" lang="ur">
+            <p
+              className="urdu-sticker-sm text-sm pt-1"
+              dir="rtl"
+              lang="ur"
+            >
               فیملی اور گروپس کے لیے 7، 14، 21 اور 28 دن کے بہترین عمرہ پیکجز۔
             </p>
           </div>
@@ -270,7 +274,11 @@ export default function HomePage() {
               Complete Hajj arrangements, experienced Muallim support, and full
               training before your flight.
             </p>
-            <p className="urdu-sticker-sm text-sm pt-1" dir="rtl" lang="ur">
+            <p
+              className="urdu-sticker-sm text-sm pt-1"
+              dir="rtl"
+              lang="ur"
+            >
               تجربہ کار معلم کی نگرانی میں حج کے تمام انتظامات اور روانگی سے قبل
               مکمل تربیت۔
             </p>
@@ -290,7 +298,11 @@ export default function HomePage() {
               Clean hotels within 700m–800m distance from Haram with clear
               pricing and no hidden charges.
             </p>
-            <p className="urdu-sticker-sm text-sm pt-1" dir="rtl" lang="ur">
+            <p
+              className="urdu-sticker-sm text-sm pt-1"
+              dir="rtl"
+              lang="ur"
+            >
               حرم شریف سے 700 تا 800 میٹر کے فاصلے پر صاف ستھرے ہوٹلز، بغیر کسی
               پوشیدہ چارجز کے۔
             </p>
