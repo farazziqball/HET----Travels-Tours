@@ -48,7 +48,6 @@ export default function AdminDashboard({
     pilgrimsList: [{ name: "", passport: "", gender: "MALE", type: "ADT" }],
   });
 
-  
   // Voucher Editor Modal State
   const [editingBooking, setEditingBooking] = useState(null);
   const [voucherForm, setVoucherForm] = useState(null);
