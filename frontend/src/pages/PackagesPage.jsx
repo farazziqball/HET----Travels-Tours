@@ -22,10 +22,20 @@ export default function PackagesPage({ packages }) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-[#0D6E6E]">
-            2025 – 2026 Departures • کراچی سے روانگی
+            2025 – 2026 Departures •{" "}
+            <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+              کراچی سے روانگی
+            </span>
           </span>
           <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900 mt-1">
-            Hajj & Umrah Packages • حج و عمرہ پیکجز
+            Hajj & Umrah Packages •{" "}
+            <span
+              dir="rtl"
+              lang="ur"
+              className="urdu-sticker text-2xl md:text-3xl"
+            >
+              حج و عمرہ پیکجز
+            </span>
           </h2>
           <p className="text-sm text-slate-600 mt-2 max-w-xl">
             Transparent pricing with direct Saudi visas, return flights, and
@@ -98,8 +108,9 @@ export default function PackagesPage({ packages }) {
                       {pkg.title}
                     </h3>
                     <p
-                      className="text-sm font-bold text-[#0D6E6E] mt-0.5"
+                      className="urdu-sticker-sm text-base mt-1"
                       dir="rtl"
+                      lang="ur"
                     >
                       {pkg.urduTitle}
                     </p>
@@ -180,9 +191,12 @@ export default function PackagesPage({ packages }) {
 
                 <Link
                   to={`/book?package=${encodeURIComponent(pkg.title)}`}
-                  className="mt-6 w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white font-semibold text-sm transition shadow-xs"
+                  className="mt-6 w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white font-semibold text-sm transition shadow-xs"
                 >
-                  Book This Package • بکنگ کریں{" "}
+                  <span>Book This Package •</span>
+                  <span dir="rtl" lang="ur" className="urdu-sticker-sm text-sm">
+                    بکنگ کریں
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
