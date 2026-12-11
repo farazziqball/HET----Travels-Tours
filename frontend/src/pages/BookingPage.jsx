@@ -28,7 +28,7 @@ export default function BookingPage({ packages, onAddBooking }) {
 
   const [packageTitle, setPackageTitle] = useState("");
   const [phone, setPhone] = useState("");
-  const [roomType, setRoomType] = useState("Quad Sharing");
+  const [roomType, setRoomType] = useState("Sharing");
   const [travelMonth, setTravelMonth] = useState("January 2026");
   const [passengersCount, setPassengersCount] = useState(1);
 
@@ -394,10 +394,11 @@ export default function BookingPage({ packages, onAddBooking }) {
                 onChange={(e) => setRoomType(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#0D6E6E]"
               >
-                <option>Quad Sharing</option>
-                <option>Triple Sharing</option>
-                <option>Double Sharing</option>
-                <option>Quint Sharing</option>
+                <option value="Sharing">Sharing</option>
+                <option value="Quint Sharing">Quint Sharing</option>
+                <option value="Quad Sharing">Quad Sharing</option>
+                <option value="Triple Sharing">Triple Sharing</option>
+                <option value="Double Sharing">Double Sharing</option>
               </select>
             </div>
 
