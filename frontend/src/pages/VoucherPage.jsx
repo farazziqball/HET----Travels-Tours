@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Printer, ArrowLeft } from "lucide-react";
+import { Printer, ArrowLeft, Clock } from "lucide-react";
 
 const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
@@ -57,21 +57,65 @@ export default function VoucherPage({ bookings }) {
     );
   }
 
+  const isVisaArrived =
+    booking.status === "Visa Arrived" || booking.status === "Visa Issued";
+
+  if (!isVisaArrived) {
+    return (
+      <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
+        <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+          <Clock className="w-7 h-7" />
+        </div>
+        <h2 className="text-2xl font-extrabold text-slate-900">
+          QR E-Voucher Pending Visa Arrival
+        </h2>
+        <p className="text-sm text-slate-600">
+          Booking <span className="font-bold">#{booking.bookingId}</span> is
+          currently at stage:{" "}
+          <span className="font-bold text-amber-800">{booking.status}</span>.
+          The official QR E-Voucher is generated after Visa Arrival.
+        </p>
+        <Link
+          to="/track"
+          className="inline-block px-6 py-2.5 rounded-full bg-[#0D6E6E] text-white text-sm font-semibold"
+        >
+          Back to Track Status
+        </Link>
+      </div>
+    );
+  }
+
   let custom = {};
+  let submittedPilgrims = [];
   try {
     if (booking.voucherJson) custom = JSON.parse(booking.voucherJson);
   } catch {
     custom = {};
   }
+  try {
+    if (booking.pilgrimsJson)
+      submittedPilgrims = JSON.parse(booking.pilgrimsJson);
+  } catch {
+    submittedPilgrims = [];
+  }
 
-  const passengersList = custom.passengersList || [
-    {
-      name: booking.fullName.toUpperCase(),
-      passport: booking.cnic || "PENDING",
-      gender: "MALE",
-      type: "ADT",
-    },
-  ];
+  const passengersList =
+    custom.passengersList ||
+    (submittedPilgrims.length > 0
+      ? submittedPilgrims.map((p) => ({
+          name: (p.name || "").toUpperCase(),
+          passport: (p.passport || "").toUpperCase(),
+          gender: p.gender || "MALE",
+          type: p.type || "ADT",
+        }))
+      : [
+          {
+            name: booking.fullName.toUpperCase(),
+            passport: booking.cnic || "PENDING",
+            gender: "MALE",
+            type: "ADT",
+          },
+        ]);
 
   const hotels = custom.hotels || [
     {
