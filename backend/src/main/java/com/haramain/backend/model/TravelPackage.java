@@ -4,11 +4,12 @@ import jakarta.persistence.*;
 import java.util.List;
 
 @Entity
-@Table(name = "packages")
+@Table(name = "travel_packages")
 public class TravelPackage {
 
     @Id
     private String id;
+
     private String category;
     private String title;
     private String urduTitle;
@@ -18,6 +19,9 @@ public class TravelPackage {
     private String priceTriple;
     private String priceDouble;
     private boolean popular;
+
+    // Package Expiry / Last Booking Date (YYYY-MM-DD)
+    private String lastDate;
 
     @Column(columnDefinition = "TEXT")
     private String imageUrl;
@@ -29,26 +33,40 @@ public class TravelPackage {
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
+
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
+
     public String getUrduTitle() { return urduTitle; }
     public void setUrduTitle(String urduTitle) { this.urduTitle = urduTitle; }
+
     public String getDuration() { return duration; }
     public void setDuration(String duration) { this.duration = duration; }
+
     public String getDistance() { return distance; }
     public void setDistance(String distance) { this.distance = distance; }
+
     public String getPriceQuad() { return priceQuad; }
     public void setPriceQuad(String priceQuad) { this.priceQuad = priceQuad; }
+
     public String getPriceTriple() { return priceTriple; }
     public void setPriceTriple(String priceTriple) { this.priceTriple = priceTriple; }
+
     public String getPriceDouble() { return priceDouble; }
     public void setPriceDouble(String priceDouble) { this.priceDouble = priceDouble; }
+
     public boolean isPopular() { return popular; }
     public void setPopular(boolean popular) { this.popular = popular; }
+
+    public String getLastDate() { return lastDate; }
+    public void setLastDate(String lastDate) { this.lastDate = lastDate; }
+
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+
     public List<String> getFeatures() { return features; }
     public void setFeatures(List<String> features) { this.features = features; }
 }
