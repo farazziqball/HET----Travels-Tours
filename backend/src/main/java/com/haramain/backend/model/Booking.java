@@ -22,12 +22,21 @@ public class Booking {
     private String status;
     private String createdAt;
 
+    // Stores all pilgrims details + uploaded passport images
     @Column(columnDefinition = "TEXT")
-    private String voucherJson;
+    private String pilgrimsJson;
 
-    // Stores all pilgrims info, uploaded passport images, & step-by-step status
+    // Stores customer requested services (Flight, Hotel, Transport legs, Visa)
+    @Column(columnDefinition = "TEXT")
+    private String serviceSelectionsJson;
+
+    // Stores admin step-by-step progress & post-visa documents
     @Column(columnDefinition = "TEXT")
     private String workflowJson;
+
+    // Stores QR E-Voucher details (generated after Visa Arrival)
+    @Column(columnDefinition = "TEXT")
+    private String voucherJson;
 
     public Booking() {}
 
@@ -61,9 +70,15 @@ public class Booking {
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
 
-    public String getVoucherJson() { return voucherJson; }
-    public void setVoucherJson(String voucherJson) { this.voucherJson = voucherJson; }
+    public String getPilgrimsJson() { return pilgrimsJson; }
+    public void setPilgrimsJson(String pilgrimsJson) { this.pilgrimsJson = pilgrimsJson; }
+
+    public String getServiceSelectionsJson() { return serviceSelectionsJson; }
+    public void setServiceSelectionsJson(String serviceSelectionsJson) { this.serviceSelectionsJson = serviceSelectionsJson; }
 
     public String getWorkflowJson() { return workflowJson; }
     public void setWorkflowJson(String workflowJson) { this.workflowJson = workflowJson; }
+
+    public String getVoucherJson() { return voucherJson; }
+    public void setVoucherJson(String voucherJson) { this.voucherJson = voucherJson; }
 }
