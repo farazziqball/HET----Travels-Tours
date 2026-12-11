@@ -83,7 +83,7 @@ export default function BismillahSplash() {
 
       {/* Dual Golden Ambient Halos */}
       <div
-        className="absolute w-144 h-144 rounded-full blur-3xl opacity-30 pointer-events-none animate-pulse"
+        className="absolute w-xl h-144 rounded-full blur-3xl opacity-30 pointer-events-none animate-pulse"
         style={{
           background:
             "radial-gradient(circle, #F5C451 0%, rgba(245,196,81,0) 70%)",
