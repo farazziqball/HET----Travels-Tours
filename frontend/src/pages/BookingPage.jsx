@@ -25,7 +25,6 @@ export default function BookingPage({ packages, onAddBooking }) {
 
   const [submittedBooking, setSubmittedBooking] = useState(null);
 
-  // Sync packageTitle once packages finish loading from database
   useEffect(() => {
     if (packages.length === 0) {
       setForm((prev) => ({ ...prev, packageTitle: "" }));
@@ -70,7 +69,7 @@ export default function BookingPage({ packages, onAddBooking }) {
           <h2 className="text-2xl font-extrabold text-slate-900">
             Booking Request Received!
           </h2>
-          <p className="text-sm text-slate-600" dir="rtl">
+          <p className="urdu-sticker-sm text-base" dir="rtl" lang="ur">
             آپ کی بکنگ درخواست موصول ہو گئی ہے۔ ہمارا نمائندہ جلد آپ سے رابطہ
             کرے گا۔
           </p>
@@ -127,7 +126,10 @@ export default function BookingPage({ packages, onAddBooking }) {
     <div className="max-w-5xl mx-auto px-6 py-14 grid lg:grid-cols-12 gap-10 items-start">
       <div className="lg:col-span-5 space-y-5">
         <span className="text-xs font-bold uppercase tracking-widest text-[#0D6E6E]">
-          Online Reservation • آن لائن بکنگ
+          Online Reservation •{" "}
+          <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+            آن لائن بکنگ
+          </span>
         </span>
         <h2 className="text-3xl font-extrabold text-slate-900">
           Reserve Your Hajj or Umrah Seat
@@ -139,7 +141,11 @@ export default function BookingPage({ packages, onAddBooking }) {
 
         <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-3 text-sm">
           <p className="font-bold text-slate-900">
-            Required Documents • ضروری کاغذات:
+            Required Documents •{" "}
+            <span dir="rtl" lang="ur" className="urdu-sticker-sm text-sm">
+              ضروری کاغذات
+            </span>
+            :
           </p>
           <ul className="space-y-2 text-slate-600 text-xs">
             <li className="flex items-center gap-2">
@@ -308,9 +314,12 @@ export default function BookingPage({ packages, onAddBooking }) {
         <button
           type="submit"
           disabled={!hasPackages || !form.packageTitle}
-          className="w-full py-3.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-md transition"
+          className="w-full py-3 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-md transition inline-flex items-center justify-center gap-2"
         >
-          Submit Booking Request • بکنگ جمع کروائیں
+          <span>Submit Booking Request •</span>
+          <span dir="rtl" lang="ur" className="urdu-sticker-sm text-sm">
+            بکنگ جمع کروائیں
+          </span>
         </button>
       </form>
     </div>
