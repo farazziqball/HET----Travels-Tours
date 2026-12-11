@@ -1,229 +1,112 @@
 import { useState, useEffect } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
-import HomePage from "./pages/HomePage";
-import PackagesPage from "./pages/PackagesPage";
-import BookingPage from "./pages/BookingPage";
-import TrackPage from "./pages/TrackPage";
-import LoginPage from "./pages/LoginPage";
-import AdminDashboard from "./pages/AdminDashboard";
-import VoucherPage from "./pages/VoucherPage";
-import BismillahSplash from "./components/BismillahSplash";
 
-const RAILWAY_API_BASE =
-  "https://het-travels-tours-production.up.railway.app/api";
-const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
+export default function BismillahSplash() {
+  const [visible, setVisible] = useState(true);
+  const [fading, setFading] = useState(false);
 
-export default function App() {
-  const [packages, setPackages] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-  // Load Packages & Bookings, and automatically remove bookings whose package no longer exists
   useEffect(() => {
-    const loadDatabaseData = async () => {
-      try {
-        const [pkgRes, bookRes] = await Promise.all([
-          fetch(`${API_BASE}/packages`),
-          fetch(`${API_BASE}/bookings`),
-        ]);
+    const fadeTimer = setTimeout(() => {
+      setFading(true);
+    }, 2500);
 
-        let dbPackages = [];
-        if (pkgRes.ok) {
-          dbPackages = await pkgRes.json();
-          setPackages(dbPackages);
-        }
+    const hideTimer = setTimeout(() => {
+      setVisible(false);
+    }, 3200);
 
-        if (bookRes.ok) {
-          const dbBookings = await bookRes.json();
-          const activeTitles = new Set(
-            dbPackages.map((p) => p.title.trim().toLowerCase()),
-          );
-
-          const validBookings = [];
-          const orphanBookings = [];
-
-          for (const b of dbBookings) {
-            const titleKey = (b.packageTitle || "").trim().toLowerCase();
-            if (titleKey && activeTitles.has(titleKey)) {
-              validBookings.push(b);
-            } else {
-              orphanBookings.push(b);
-            }
-          }
-
-          setBookings(validBookings);
-
-          // Automatically delete orphan/empty-package bookings from database
-          for (const orphan of orphanBookings) {
-            fetch(`${API_BASE}/bookings/${orphan.bookingId}`, {
-              method: "DELETE",
-            }).catch(() => {});
-          }
-        }
-      } catch (err) {
-        console.error("Backend connection error:", err);
-      }
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(hideTimer);
     };
-
-    loadDatabaseData();
   }, []);
 
-  const handleAddBooking = async (newBooking) => {
-    if (!newBooking.packageTitle || !newBooking.packageTitle.trim()) return;
-    setBookings((prev) => [newBooking, ...prev]);
-    try {
-      await fetch(`${API_BASE}/bookings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newBooking),
-      });
-    } catch (err) {
-      console.error("Failed to save booking:", err);
-    }
+  const handleDismiss = () => {
+    setFading(true);
+    setTimeout(() => setVisible(false), 450);
   };
 
-  const handleDeleteBooking = async (bookingId) => {
-    setBookings((prev) => prev.filter((b) => b.bookingId !== bookingId));
-    try {
-      await fetch(`${API_BASE}/bookings/${bookingId}`, {
-        method: "DELETE",
-      });
-    } catch (err) {
-      console.error("Failed to delete booking:", err);
-    }
-  };
-
-  const handleUpdateBookingStatus = async (bookingId, status) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.bookingId === bookingId ? { ...b, status } : b)),
-    );
-    try {
-      await fetch(`${API_BASE}/bookings/${bookingId}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-    } catch (err) {
-      console.error("Failed to update status:", err);
-    }
-  };
-
-  const handleSaveVoucher = async (bookingId, voucherJson) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.bookingId === bookingId ? { ...b, voucherJson } : b)),
-    );
-    try {
-      await fetch(`${API_BASE}/bookings/${bookingId}/voucher`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voucherJson }),
-      });
-    } catch (err) {
-      console.error("Failed to save voucher details:", err);
-    }
-  };
-
-  const handleAddPackage = async (newPkg) => {
-    setPackages((prev) => [newPkg, ...prev]);
-    try {
-      await fetch(`${API_BASE}/packages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newPkg),
-      });
-    } catch (err) {
-      console.error("Failed to add package:", err);
-    }
-  };
-
-  const handleDeletePackage = async (id) => {
-    const targetPkg = packages.find((p) => p.id === id);
-    setPackages((prev) => prev.filter((p) => p.id !== id));
-
-    try {
-      await fetch(`${API_BASE}/packages/${id}`, {
-        method: "DELETE",
-      });
-
-      if (targetPkg) {
-        const targetTitle = targetPkg.title.trim().toLowerCase();
-        const relatedBookings = bookings.filter(
-          (b) => (b.packageTitle || "").trim().toLowerCase() === targetTitle,
-        );
-        setBookings((prev) =>
-          prev.filter(
-            (b) => (b.packageTitle || "").trim().toLowerCase() !== targetTitle,
-          ),
-        );
-        for (const b of relatedBookings) {
-          await fetch(`${API_BASE}/bookings/${b.bookingId}`, {
-            method: "DELETE",
-          });
-        }
-      }
-    } catch (err) {
-      console.error("Failed to delete package and its bookings:", err);
-    }
-  };
+  if (!visible) return null;
 
   return (
-    <BrowserRouter>
-      <BismillahSplash />
-      <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col"></div>
-    <BrowserRouter>
-      <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col">
-        <Navbar
-          isAuthenticated={isAuthenticated}
-          onLogout={() => setIsAuthenticated(false)}
-        />
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route
-              path="/packages"
-              element={<PackagesPage packages={packages} />}
-            />
-            <Route
-              path="/book"
-              element={
-                <BookingPage
-                  packages={packages}
-                  onAddBooking={handleAddBooking}
-                />
-              }
-            />
-            <Route path="/track" element={<TrackPage bookings={bookings} />} />
-            <Route
-              path="/voucher/:bookingId"
-              element={<VoucherPage bookings={bookings} />}
-            />
-            <Route
-              path="/login"
-              element={<LoginPage onLogin={setIsAuthenticated} />}
-            />
-            <Route
-              path="/admin"
-              element={
-                <AdminDashboard
-                  isAuthenticated={isAuthenticated}
-                  onLogout={() => setIsAuthenticated(false)}
-                  packages={packages}
-                  onAddPackage={handleAddPackage}
-                  onDeletePackage={handleDeletePackage}
-                  bookings={bookings}
-                  onAddBooking={handleAddBooking}
-                  onDeleteBooking={handleDeleteBooking}
-                  onUpdateBookingStatus={handleUpdateBookingStatus}
-                  onSaveVoucher={handleSaveVoucher}
-                />
-              }
-            />
-          </Routes>
-        </main>
-        <Footer />
+    <div
+      onClick={handleDismiss}
+      className={`fixed inset-0 z-100 flex flex-col items-center justify-center px-6 text-center cursor-pointer select-none transition-opacity duration-700 ${
+        fading ? "opacity-0 pointer-events-none" : "opacity-100"
+      }`}
+      style={{
+        background:
+          "radial-gradient(circle at center, #0F7A7A 0%, #095252 55%, #042E2E 100%)",
+      }}
+    >
+      {/* Subtle Islamic Geometric Pattern */}
+      <div
+        className="absolute inset-0 opacity-10 pointer-events-none"
+        style={{
+          backgroundImage:
+            "radial-gradient(#F5C451 1px, transparent 1px), radial-gradient(#F5C451 1px, #042E2E 1px)",
+          backgroundSize: "36px 36px",
+          backgroundPosition: "0 0, 18px 18px",
+        }}
+      />
+
+      {/* Royal Arch Card */}
+      <div className="relative max-w-2xl w-full rounded-[2.5rem] border border-[#F5C451]/40 bg-white/5 backdrop-blur-xs px-8 py-12 sm:px-14 sm:py-14 shadow-2xl space-y-6">
+        {/* Agency Emblem */}
+        <div className="flex justify-center">
+          <img
+            src="/logo.png"
+            alt="Haramain-e-Tayyaba"
+            className="w-20 h-20 rounded-full object-cover bg-white p-1 shadow-lg ring-2 ring-[#F5C451]/70"
+          />
+        </div>
+
+        {/* Top Gold Divider */}
+        <div className="flex items-center justify-center gap-3 text-[#F5C451]">
+          <span className="h-px w-14 bg-linear-to-r from-transparent to-[#F5C451]" />
+          <span className="text-sm">✦</span>
+          <span className="h-px w-14 bg-linear-to-l from-transparent to-[#F5C451]" />
+        </div>
+
+        {/* Arabic Bismillah Calligraphy */}
+        <h1
+          dir="rtl"
+          lang="ar"
+          className="text-4xl sm:text-5xl md:text-6xl font-bold leading-relaxed tracking-wide text-transparent bg-clip-text"
+          style={{
+            fontFamily:
+              "'Amiri', 'Traditional Arabic', 'Scheherazade New', serif",
+            backgroundImage:
+              "linear-gradient(180deg, #FFF6D1 0%, #F5C451 55%, #D49B27 100%)",
+          }}
+        >
+          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+        </h1>
+
+        {/* English & Urdu Meaning */}
+        <div className="space-y-1.5">
+          <p className="text-xs sm:text-sm font-semibold tracking-widest uppercase text-[#F5C451]">
+            In the Name of Allah, the Most Gracious, the Most Merciful
+          </p>
+          <p className="text-sm sm:text-base text-white/90" dir="rtl">
+            شروع اللہ کے نام سے جو بڑا مہربان نہایت رحم والا ہے
+          </p>
+        </div>
+
+        {/* Bottom Divider & Brand */}
+        <div className="pt-1 space-y-2">
+          <div className="flex items-center justify-center gap-3 text-[#F5C451]/80">
+            <span className="h-px w-16 bg-linear-to-r from-transparent to-[#F5C451]" />
+            <span className="text-xs">۞</span>
+            <span className="h-px w-16 bg-linear-to-l from-transparent to-[#F5C451]" />
+          </div>
+          <p className="text-xs font-bold tracking-[0.22em] uppercase text-white/80">
+            Haramain-e-Tayyaba Travel & Tours
+          </p>
+        </div>
       </div>
-    </BrowserRouter>
+
+      <span className="absolute bottom-6 text-[11px] tracking-wider uppercase text-white/50">
+        Tap anywhere to continue
+      </span>
+    </div>
   );
 }
