@@ -117,11 +117,6 @@ export default function VoucherPage({ bookings }) {
           },
         ]);
 
-  const formattedRoomLabel =
-    booking.roomType === "Sharing"
-      ? "SHARING"
-      : `1 ${booking.roomType.split(" ")[0].toUpperCase()}`;
-
   const hotels = custom.hotels || [
     {
       hotelName:
@@ -129,7 +124,7 @@ export default function VoucherPage({ bookings }) {
       city: "MAKKAH",
       beds: booking.passengers,
       rooms: 1,
-      roomType: formattedRoomLabel,
+      roomType: `1 ${booking.roomType.split(" ")[0].toUpperCase()}`,
       nights: 6,
       checkIn: "07-08-2026",
       checkInTime: "16:00",
@@ -141,7 +136,7 @@ export default function VoucherPage({ bookings }) {
       city: "MADINAH",
       beds: booking.passengers,
       rooms: 1,
-      roomType: formattedRoomLabel,
+      roomType: `1 ${booking.roomType.split(" ")[0].toUpperCase()}`,
       nights: 5,
       checkIn: "13-08-2026",
       checkInTime: "16:00",
@@ -154,7 +149,7 @@ export default function VoucherPage({ bookings }) {
       city: "MAKKAH",
       beds: booking.passengers,
       rooms: 1,
-      roomType: formattedRoomLabel,
+      roomType: `1 ${booking.roomType.split(" ")[0].toUpperCase()}`,
       nights: 8,
       checkIn: "18-08-2026",
       checkInTime: "16:00",
