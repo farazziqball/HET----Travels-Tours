@@ -603,6 +603,8 @@ export default function AdminDashboard({
 
           <input
             type="text"
+            dir="rtl"
+            lang="ur"
             required={!hasImage}
             placeholder={
               hasImage
@@ -613,7 +615,7 @@ export default function AdminDashboard({
             onChange={(e) =>
               setNewPkg({ ...newPkg, urduTitle: e.target.value })
             }
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm urdu-sticker-sm"
           />
 
           <input
@@ -693,6 +695,15 @@ export default function AdminDashboard({
                       {pkg.category} • {pkg.id}
                     </span>
                     <h4 className="font-bold text-slate-900">{pkg.title}</h4>
+                    {pkg.urduTitle && (
+                      <p
+                        dir="rtl"
+                        lang="ur"
+                        className="urdu-sticker-sm text-sm"
+                      >
+                        {pkg.urduTitle}
+                      </p>
+                    )}
                     <p className="text-xs text-slate-500">
                       {pkg.priceQuad && pkg.priceQuad !== "As per Flyer"
                         ? `Quad: ${pkg.priceQuad} • ${pkg.distance}`
