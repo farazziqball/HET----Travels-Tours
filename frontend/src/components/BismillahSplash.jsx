@@ -154,14 +154,14 @@ export default function BismillahSplash() {
           </h1>
 
           {/* English & Urdu Translation */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <p className="text-[11px] sm:text-xs font-bold tracking-[0.22em] uppercase text-[#F5C451]">
               In the Name of Allah, the Most Gracious, the Most Merciful
             </p>
             <p
-              className="text-base sm:text-lg text-white/95 font-medium"
+              className="urdu-sticker text-lg sm:text-2xl px-2"
               dir="rtl"
-              style={{ fontFamily: "'Amiri', serif" }}
+              lang="ur"
             >
               شروع اللہ کے نام سے جو بڑا مہربان نہایت رحم والا ہے
             </p>
@@ -175,7 +175,14 @@ export default function BismillahSplash() {
               <span className="h-px w-14 sm:w-20 bg-linear-to-l from-transparent to-[#F5C451]" />
             </div>
             <div>
-              <p className="text-xs sm:text-sm font-extrabold tracking-[0.24em] uppercase text-white">
+              <p
+                dir="rtl"
+                lang="ur"
+                className="urdu-sticker-sm text-base sm:text-xl"
+              >
+                حرمین طیبہ ٹریول اینڈ ٹورز
+              </p>
+              <p className="text-xs sm:text-sm font-extrabold tracking-[0.24em] uppercase text-white mt-0.5">
                 Haramain-e-Tayyaba
               </p>
               <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#F5C451]/90 mt-0.5">
