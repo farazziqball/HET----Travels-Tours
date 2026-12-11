@@ -26,7 +26,10 @@ export default function HomePage() {
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#0D6E6E]/20 text-xs font-semibold text-[#0D6E6E] shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 text-[#D99B26]" />
               <span>
-                Trusted Hajj & Umrah Agency • کراچی کی قابلِ اعتماد ٹریول ایجنسی
+                Trusted Hajj & Umrah Agency •{" "}
+                <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+                  کراچی کی قابلِ اعتماد ٹریول ایجنسی
+                </span>
               </span>
             </div>
 
@@ -36,31 +39,38 @@ export default function HomePage() {
                 <span className="text-[#0D6E6E]">Makkah & Madinah</span>
               </h2>
               <p
-                className="text-xl md:text-2xl font-bold text-[#0D6E6E] pt-1"
+                className="urdu-sticker text-2xl md:text-3xl pt-1"
                 dir="rtl"
+                lang="ur"
               >
                 مکہ مکرمہ اور مدینہ منورہ کا بابرکت اور پُرسکون سفر
               </p>
             </div>
 
-            <p className="text-slate-600 text-base md:text-lg leading-relaxed max-w-xl">
-              Complete Hajj and Umrah packages with fast Saudi visa, return
-              tickets, comfortable hotels near Haram, and full guidance.
-              <span
-                className="block text-sm md:text-base text-slate-700 font-medium mt-1.5"
+            <div className="text-slate-600 text-base md:text-lg leading-relaxed max-w-xl">
+              <p>
+                Complete Hajj and Umrah packages with fast Saudi visa, return
+                tickets, comfortable hotels near Haram, and full guidance.
+              </p>
+              <p
+                className="urdu-sticker-sm text-base md:text-lg mt-2"
                 dir="rtl"
+                lang="ur"
               >
                 سعودی ویزا، واپسی کے ٹکٹ، حرم شریف کے قریب بہترین ہوٹلز اور مکمل
                 رہنمائی کے ساتھ حج و عمرہ کے مکمل پیکجز۔
-              </span>
-            </p>
+              </p>
+            </div>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Link
                 to="/packages"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white font-semibold text-sm shadow-md transition"
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white font-semibold text-sm shadow-md transition"
               >
-                Explore Packages • پیکجز دیکھیں{" "}
+                <span>Explore Packages •</span>
+                <span dir="rtl" lang="ur" className="urdu-sticker-sm text-sm">
+                  پیکجز دیکھیں
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <a
@@ -77,7 +87,10 @@ export default function HomePage() {
                   100%
                 </p>
                 <p className="text-xs text-slate-600 font-medium whitespace-nowrap">
-                  Direct Visa • فوری ویزا
+                  Direct Visa •{" "}
+                  <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+                    فوری ویزا
+                  </span>
                 </p>
               </div>
               <div>
@@ -85,7 +98,10 @@ export default function HomePage() {
                   700m–800m
                 </p>
                 <p className="text-xs text-slate-600 font-medium whitespace-nowrap">
-                  Haram Distance • حرم سے فاصلہ
+                  Haram Distance •{" "}
+                  <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+                    حرم سے فاصلہ
+                  </span>
                 </p>
               </div>
               <div>
@@ -93,7 +109,10 @@ export default function HomePage() {
                   24/7
                 </p>
                 <p className="text-xs text-slate-600 font-medium whitespace-nowrap">
-                  Full Support • مکمل رہنمائی
+                  Full Support •{" "}
+                  <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+                    مکمل رہنمائی
+                  </span>
                 </p>
               </div>
             </div>
@@ -108,9 +127,18 @@ export default function HomePage() {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-linear-to-t from-black/45 via-transparent to-transparent" />
-                <span className="absolute top-4 right-4 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-md text-slate-900 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm">
+                <span className="absolute top-4 right-4 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-md text-slate-900 px-3.5 py-1 rounded-full text-xs font-bold shadow-sm">
                   <Star className="w-3.5 h-3.5 text-[#D99B26] fill-[#D99B26]" />
-                  <span>Fast Visa • فوری ویزا</span>
+                  <span>
+                    Fast Visa •{" "}
+                    <span
+                      dir="rtl"
+                      lang="ur"
+                      className="urdu-sticker-sm text-xs"
+                    >
+                      فوری ویزا
+                    </span>
+                  </span>
                 </span>
               </div>
 
@@ -127,21 +155,54 @@ export default function HomePage() {
                   Haramain-e-Tayyaba
                 </h3>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#0D6E6E] mt-0.5">
-                  Hajj & Umrah Services • حج و عمرہ ٹورز
+                  Hajj & Umrah Services •{" "}
+                  <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+                    حج و عمرہ ٹورز
+                  </span>
                 </p>
 
                 <div className="mt-5 bg-[#F4F7F8] rounded-2xl p-4 text-left space-y-2.5 text-sm border border-slate-200/70">
                   <div className="flex items-center gap-2.5 font-medium text-slate-700">
                     <CheckCircle2 className="w-4 h-4 text-[#0D6E6E] shrink-0" />
-                    <span>Direct Visa & Tickets (ویزا اور ایئر ٹکٹ)</span>
+                    <span>
+                      Direct Visa & Tickets (
+                      <span
+                        dir="rtl"
+                        lang="ur"
+                        className="urdu-sticker-sm text-xs"
+                      >
+                        ویزا اور ایئر ٹکٹ
+                      </span>
+                      )
+                    </span>
                   </div>
                   <div className="flex items-center gap-2.5 font-medium text-slate-700">
                     <CheckCircle2 className="w-4 h-4 text-[#0D6E6E] shrink-0" />
-                    <span>Economy & 5-Star Packages (تمام کیٹیگریز)</span>
+                    <span>
+                      Economy & 5-Star Packages (
+                      <span
+                        dir="rtl"
+                        lang="ur"
+                        className="urdu-sticker-sm text-xs"
+                      >
+                        تمام کیٹیگریز
+                      </span>
+                      )
+                    </span>
                   </div>
                   <div className="flex items-center gap-2.5 font-medium text-slate-700">
                     <CheckCircle2 className="w-4 h-4 text-[#0D6E6E] shrink-0" />
-                    <span>Ziyarat & AC Transport (زیارات اور ٹرانسپورٹ)</span>
+                    <span>
+                      Ziyarat & AC Transport (
+                      <span
+                        dir="rtl"
+                        lang="ur"
+                        className="urdu-sticker-sm text-xs"
+                      >
+                        زیارات اور ٹرانسپورٹ
+                      </span>
+                      )
+                    </span>
                   </div>
                 </div>
               </div>
@@ -155,10 +216,16 @@ export default function HomePage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-[#0D6E6E]">
-              Our Services • ہماری خدمات
+              Our Services •{" "}
+              <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+                ہماری خدمات
+              </span>
             </span>
             <h3 className="text-3xl font-extrabold text-slate-900 mt-1">
-              Complete Care for Pilgrims • زائرین کے لیے مکمل سہولیات
+              Complete Care for Pilgrims •{" "}
+              <span dir="rtl" lang="ur" className="urdu-sticker text-2xl">
+                زائرین کے لیے مکمل سہولیات
+              </span>
             </h3>
           </div>
           <Link
@@ -175,13 +242,16 @@ export default function HomePage() {
               <Plane className="w-6 h-6" />
             </div>
             <h4 className="text-lg font-bold text-slate-900">
-              Umrah Packages • عمرہ پیکجز
+              Umrah Packages •{" "}
+              <span dir="rtl" lang="ur" className="urdu-sticker-sm text-base">
+                عمرہ پیکجز
+              </span>
             </h4>
             <p className="text-sm text-slate-600 leading-relaxed">
               7, 14, 21 & 28 days Umrah packages for individuals and families
               with comfortable hotels in Makkah & Madinah.
             </p>
-            <p className="text-xs text-slate-700 font-medium pt-1" dir="rtl">
+            <p className="urdu-sticker-sm text-sm pt-1" dir="rtl" lang="ur">
               فیملی اور گروپس کے لیے 7، 14، 21 اور 28 دن کے بہترین عمرہ پیکجز۔
             </p>
           </div>
@@ -191,13 +261,16 @@ export default function HomePage() {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <h4 className="text-lg font-bold text-slate-900">
-              Hajj Guidance • حج کی رہنمائی
+              Hajj Guidance •{" "}
+              <span dir="rtl" lang="ur" className="urdu-sticker-sm text-base">
+                حج کی رہنمائی
+              </span>
             </h4>
             <p className="text-sm text-slate-600 leading-relaxed">
               Complete Hajj arrangements, experienced Muallim support, and full
               training before your flight.
             </p>
-            <p className="text-xs text-slate-700 font-medium pt-1" dir="rtl">
+            <p className="urdu-sticker-sm text-sm pt-1" dir="rtl" lang="ur">
               تجربہ کار معلم کی نگرانی میں حج کے تمام انتظامات اور روانگی سے قبل
               مکمل تربیت۔
             </p>
@@ -208,13 +281,16 @@ export default function HomePage() {
               <Building2 className="w-6 h-6" />
             </div>
             <h4 className="text-lg font-bold text-slate-900">
-              Nearby Hotels • حرم کے قریب ہوٹلز
+              Nearby Hotels •{" "}
+              <span dir="rtl" lang="ur" className="urdu-sticker-sm text-base">
+                حرم کے قریب ہوٹلز
+              </span>
             </h4>
             <p className="text-sm text-slate-600 leading-relaxed">
               Clean hotels within 700m–800m distance from Haram with clear
               pricing and no hidden charges.
             </p>
-            <p className="text-xs text-slate-700 font-medium pt-1" dir="rtl">
+            <p className="urdu-sticker-sm text-sm pt-1" dir="rtl" lang="ur">
               حرم شریف سے 700 تا 800 میٹر کے فاصلے پر صاف ستھرے ہوٹلز، بغیر کسی
               پوشیدہ چارجز کے۔
             </p>
