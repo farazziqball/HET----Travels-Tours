@@ -28,7 +28,10 @@ export default function TrackPage({ bookings }) {
     <div className="max-w-3xl mx-auto px-6 py-16 space-y-8">
       <div className="text-center space-y-2">
         <span className="text-xs font-bold uppercase tracking-widest text-[#0D6E6E]">
-          Pilgrim Portal • زائرین پورٹل
+          Pilgrim Portal •{" "}
+          <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
+            زائرین پورٹل
+          </span>
         </span>
         <h2 className="text-3xl font-extrabold text-slate-900">
           Track Your Booking & Visa Status
