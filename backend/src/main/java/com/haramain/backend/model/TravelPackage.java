@@ -1,10 +1,16 @@
 package com.haramain.backend.model;
 
-import jakarta.persistence.*;
 import java.util.List;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 @Entity
-@Table(name = "travel_packages")
+@Table(name = "packages")
 public class TravelPackage {
 
     @Id
@@ -12,7 +18,10 @@ public class TravelPackage {
 
     private String category;
     private String title;
+
+    @Column(columnDefinition = "TEXT")
     private String urduTitle;
+
     private String duration;
     private String distance;
     private String priceQuad;
@@ -20,7 +29,7 @@ public class TravelPackage {
     private String priceDouble;
     private boolean popular;
 
-    // Package Expiry / Last Booking Date (YYYY-MM-DD)
+    // Last date for package visibility (YYYY-MM-DD)
     private String lastDate;
 
     @Column(columnDefinition = "TEXT")
