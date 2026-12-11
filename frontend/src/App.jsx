@@ -15,6 +15,13 @@ const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
 const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
 
+// Helper to check if a package's last date has passed
+export function isPackageExpired(pkg) {
+  if (!pkg?.lastDate) return false;
+  const today = new Date().toISOString().split("T")[0];
+  return pkg.lastDate < today;
+}
+
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -55,39 +62,14 @@ export default function App() {
           fetch(`${API_BASE}/bookings`),
         ]);
 
-        let dbPackages = [];
         if (pkgRes.ok) {
           const rawPackages = await pkgRes.json();
-          dbPackages = Array.isArray(rawPackages) ? rawPackages : [];
-          setPackages(dbPackages);
+          setPackages(Array.isArray(rawPackages) ? rawPackages : []);
         }
 
         if (bookRes.ok) {
           const rawBookings = await bookRes.json();
-          const dbBookings = Array.isArray(rawBookings) ? rawBookings : [];
-          const activeTitles = new Set(
-            dbPackages.map((p) => (p.title || "").trim().toLowerCase()),
-          );
-
-          const validBookings = [];
-          const orphanBookings = [];
-
-          for (const b of dbBookings) {
-            const titleKey = (b.packageTitle || "").trim().toLowerCase();
-            if (titleKey && activeTitles.has(titleKey)) {
-              validBookings.push(b);
-            } else {
-              orphanBookings.push(b);
-            }
-          }
-
-          setBookings(validBookings);
-
-          for (const orphan of orphanBookings) {
-            fetch(`${API_BASE}/bookings/${orphan.bookingId}`, {
-              method: "DELETE",
-            }).catch(() => {});
-          }
+          setBookings(Array.isArray(rawBookings) ? rawBookings : []);
         }
       } catch (err) {
         console.error("Backend connection error:", err);
@@ -96,6 +78,9 @@ export default function App() {
 
     loadDatabaseData();
   }, []);
+
+  // Active packages only for public customer views (expired ones stay in DB for Admin history)
+  const activePackages = packages.filter((p) => !isPackageExpired(p));
 
   const handleAddBooking = async (newBooking) => {
     if (!newBooking.packageTitle || !newBooking.packageTitle.trim()) return;
@@ -137,6 +122,27 @@ export default function App() {
     }
   };
 
+  const handleUpdateBookingWorkflow = async (
+    bookingId,
+    status,
+    workflowJson,
+  ) => {
+    setBookings((prev) =>
+      prev.map((b) =>
+        b.bookingId === bookingId ? { ...b, status, workflowJson } : b,
+      ),
+    );
+    try {
+      await fetch(`${API_BASE}/bookings/${bookingId}/workflow`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, workflowJson }),
+      });
+    } catch (err) {
+      console.error("Failed to update booking workflow:", err);
+    }
+  };
+
   const handleSaveVoucher = async (bookingId, voucherJson) => {
     setBookings((prev) =>
       prev.map((b) => (b.bookingId === bookingId ? { ...b, voucherJson } : b)),
@@ -165,33 +171,29 @@ export default function App() {
     }
   };
 
-  const handleDeletePackage = async (id) => {
-    const targetPkg = packages.find((p) => p.id === id);
-    setPackages((prev) => prev.filter((p) => p.id !== id));
+  const handleUpdatePackage = async (updatedPkg) => {
+    setPackages((prev) =>
+      prev.map((p) => (p.id === updatedPkg.id ? updatedPkg : p)),
+    );
+    try {
+      await fetch(`${API_BASE}/packages/${updatedPkg.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedPkg),
+      });
+    } catch (err) {
+      console.error("Failed to update package:", err);
+    }
+  };
 
+  const handleDeletePackage = async (id) => {
+    setPackages((prev) => prev.filter((p) => p.id !== id));
     try {
       await fetch(`${API_BASE}/packages/${id}`, {
         method: "DELETE",
       });
-
-      if (targetPkg) {
-        const targetTitle = (targetPkg.title || "").trim().toLowerCase();
-        const relatedBookings = bookings.filter(
-          (b) => (b.packageTitle || "").trim().toLowerCase() === targetTitle,
-        );
-        setBookings((prev) =>
-          prev.filter(
-            (b) => (b.packageTitle || "").trim().toLowerCase() !== targetTitle,
-          ),
-        );
-        for (const b of relatedBookings) {
-          await fetch(`${API_BASE}/bookings/${b.bookingId}`, {
-            method: "DELETE",
-          });
-        }
-      }
     } catch (err) {
-      console.error("Failed to delete package and its bookings:", err);
+      console.error("Failed to delete package:", err);
     }
   };
 
@@ -209,13 +211,13 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route
                 path="/packages"
-                element={<PackagesPage packages={packages} />}
+                element={<PackagesPage packages={activePackages} />}
               />
               <Route
                 path="/book"
                 element={
                   <BookingPage
-                    packages={packages}
+                    packages={activePackages}
                     onAddBooking={handleAddBooking}
                   />
                 }
@@ -240,11 +242,13 @@ export default function App() {
                     onLogout={() => setIsAuthenticated(false)}
                     packages={packages}
                     onAddPackage={handleAddPackage}
+                    onUpdatePackage={handleUpdatePackage}
                     onDeletePackage={handleDeletePackage}
                     bookings={bookings}
                     onAddBooking={handleAddBooking}
                     onDeleteBooking={handleDeleteBooking}
                     onUpdateBookingStatus={handleUpdateBookingStatus}
+                    onUpdateBookingWorkflow={handleUpdateBookingWorkflow}
                     onSaveVoucher={handleSaveVoucher}
                   />
                 }
