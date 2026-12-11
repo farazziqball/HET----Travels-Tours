@@ -8,6 +8,7 @@ import {
   ArrowRight,
   X,
   ZoomIn,
+  CalendarClock,
 } from "lucide-react";
 
 export default function PackagesPage({ packages }) {
@@ -38,8 +39,8 @@ export default function PackagesPage({ packages }) {
             </span>
           </h2>
           <p className="text-sm text-slate-600 mt-2 max-w-xl">
-            Transparent pricing with direct Saudi visas, return flights, and
-            verified Makkah & Madinah hotels.
+            Select your package, enter pilgrim details, upload passports, and
+            apply for Flights, Hotels, Transportation & Visa online.
           </p>
         </div>
 
@@ -63,7 +64,7 @@ export default function PackagesPage({ packages }) {
       {filtered.length === 0 ? (
         <div className="bg-white rounded-4xl p-12 border border-slate-200 text-center space-y-2">
           <h3 className="text-lg font-extrabold text-slate-900">
-            No Packages Available Right Now
+            No Active Packages Available Right Now
           </h3>
           <p className="text-sm text-slate-500">
             New Hajj & Umrah packages will be updated soon. Contact us on
@@ -94,13 +95,20 @@ export default function PackagesPage({ packages }) {
                 )}
 
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="px-3 py-1 rounded-full bg-[#EDF5F5] text-[#0D6E6E] text-xs font-bold uppercase">
                       {pkg.category}
                     </span>
-                    <span className="text-xs font-semibold text-slate-400">
-                      {pkg.id}
-                    </span>
+                    {pkg.lastDate ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                        <CalendarClock className="w-3 h-3" /> Valid till{" "}
+                        {pkg.lastDate}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-400">
+                        {pkg.id}
+                      </span>
+                    )}
                   </div>
 
                   <div>
@@ -193,7 +201,7 @@ export default function PackagesPage({ packages }) {
                   to={`/book?package=${encodeURIComponent(pkg.title)}`}
                   className="mt-6 w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white font-semibold text-sm transition shadow-xs"
                 >
-                  <span>Book This Package •</span>
+                  <span>Select & Apply Now •</span>
                   <span dir="rtl" lang="ur" className="urdu-sticker-sm text-sm">
                     بکنگ کریں
                   </span>
