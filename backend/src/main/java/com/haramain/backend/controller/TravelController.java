@@ -4,7 +4,6 @@ import com.haramain.backend.model.Booking;
 import com.haramain.backend.model.TravelPackage;
 import com.haramain.backend.repository.BookingRepository;
 import com.haramain.backend.repository.PackageRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,11 +18,13 @@ import java.util.stream.Collectors;
 @CrossOrigin(origins = "*")
 public class TravelController {
 
-    @Autowired
-    private PackageRepository packageRepository;
+    private final PackageRepository packageRepository;
+    private final BookingRepository bookingRepository;
 
-    @Autowired
-    private BookingRepository bookingRepository;
+    public TravelController(PackageRepository packageRepository, BookingRepository bookingRepository) {
+        this.packageRepository = packageRepository;
+        this.bookingRepository = bookingRepository;
+    }
 
     private boolean isPackageExpired(TravelPackage pkg) {
         if (pkg.getLastDate() == null || pkg.getLastDate().trim().isEmpty()) {
