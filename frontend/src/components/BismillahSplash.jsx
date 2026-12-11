@@ -29,7 +29,7 @@ export default function BismillahSplash() {
   return (
     <div
       onClick={handleDismiss}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 text-center cursor-pointer select-none transition-opacity duration-700 ${
+      className={`fixed inset-0 z-100 flex flex-col items-center justify-center px-6 text-center cursor-pointer select-none transition-opacity duration-700 ${
         fading ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
       style={{
@@ -61,9 +61,9 @@ export default function BismillahSplash() {
 
         {/* Top Gold Divider */}
         <div className="flex items-center justify-center gap-3 text-[#F5C451]">
-          <span className="h-px w-14 bg-gradient-to-r from-transparent to-[#F5C451]" />
+          <span className="h-px w-14 bg-linear-to-r from-transparent to-[#F5C451]" />
           <span className="text-sm">✦</span>
-          <span className="h-px w-14 bg-gradient-to-l from-transparent to-[#F5C451]" />
+          <span className="h-px w-14 bg-linear-to-l from-transparent to-[#F5C451]" />
         </div>
 
         {/* Arabic Bismillah Calligraphy */}
@@ -94,9 +94,9 @@ export default function BismillahSplash() {
         {/* Bottom Divider & Brand */}
         <div className="pt-1 space-y-2">
           <div className="flex items-center justify-center gap-3 text-[#F5C451]/80">
-            <span className="h-px w-16 bg-gradient-to-r from-transparent to-[#F5C451]" />
+            <span className="h-px w-16 bg-linear-to-r from-transparent to-[#F5C451]" />
             <span className="text-xs">۞</span>
-            <span className="h-px w-16 bg-gradient-to-l from-transparent to-[#F5C451]" />
+            <span className="h-px w-16 bg-linear-to-l from-transparent to-[#F5C451]" />
           </div>
           <p className="text-xs font-bold tracking-[0.22em] uppercase text-white/80">
             Haramain-e-Tayyaba Travel & Tours
