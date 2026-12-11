@@ -15,13 +15,6 @@ const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
 const API_BASE = import.meta.env.VITE_API_URL || RAILWAY_API_BASE;
 
-// Helper to check if a package's last date has passed
-export function isPackageExpired(pkg) {
-  if (!pkg?.lastDate) return false;
-  const today = new Date().toISOString().split("T")[0];
-  return pkg.lastDate < today;
-}
-
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -51,20 +44,34 @@ class ErrorBoundary extends Component {
 
 export default function App() {
   const [packages, setPackages] = useState([]);
+  const [allPackagesHistory, setAllPackagesHistory] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  const isExpired = (lastDate) => {
+    if (!lastDate || !lastDate.trim()) return false;
+    const todayStr = new Date().toISOString().split("T")[0];
+    return todayStr > lastDate.trim();
+  };
 
   useEffect(() => {
     const loadDatabaseData = async () => {
       try {
-        const [pkgRes, bookRes] = await Promise.all([
+        const [pkgRes, allPkgRes, bookRes] = await Promise.all([
           fetch(`${API_BASE}/packages`),
+          fetch(`${API_BASE}/packages/all`),
           fetch(`${API_BASE}/bookings`),
         ]);
 
         if (pkgRes.ok) {
-          const rawPackages = await pkgRes.json();
-          setPackages(Array.isArray(rawPackages) ? rawPackages : []);
+          const rawActive = await pkgRes.json();
+          const list = Array.isArray(rawActive) ? rawActive : [];
+          setPackages(list.filter((p) => !isExpired(p.lastDate)));
+        }
+
+        if (allPkgRes.ok) {
+          const rawAll = await allPkgRes.json();
+          setAllPackagesHistory(Array.isArray(rawAll) ? rawAll : []);
         }
 
         if (bookRes.ok) {
@@ -78,9 +85,6 @@ export default function App() {
 
     loadDatabaseData();
   }, []);
-
-  // Active packages only for public customer views (expired ones stay in DB for Admin history)
-  const activePackages = packages.filter((p) => !isPackageExpired(p));
 
   const handleAddBooking = async (newBooking) => {
     if (!newBooking.packageTitle || !newBooking.packageTitle.trim()) return;
@@ -124,19 +128,25 @@ export default function App() {
 
   const handleUpdateBookingWorkflow = async (
     bookingId,
-    status,
-    workflowJson,
+    { workflowJson, status, voucherJson },
   ) => {
     setBookings((prev) =>
       prev.map((b) =>
-        b.bookingId === bookingId ? { ...b, status, workflowJson } : b,
+        b.bookingId === bookingId
+          ? {
+              ...b,
+              workflowJson: workflowJson ?? b.workflowJson,
+              status: status ?? b.status,
+              voucherJson: voucherJson ?? b.voucherJson,
+            }
+          : b,
       ),
     );
     try {
       await fetch(`${API_BASE}/bookings/${bookingId}/workflow`, {
-        method: "PUT",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, workflowJson }),
+        body: JSON.stringify({ workflowJson, status, voucherJson }),
       });
     } catch (err) {
       console.error("Failed to update booking workflow:", err);
@@ -159,7 +169,10 @@ export default function App() {
   };
 
   const handleAddPackage = async (newPkg) => {
-    setPackages((prev) => [newPkg, ...prev]);
+    setAllPackagesHistory((prev) => [newPkg, ...prev]);
+    if (!isExpired(newPkg.lastDate)) {
+      setPackages((prev) => [newPkg, ...prev]);
+    }
     try {
       await fetch(`${API_BASE}/packages`, {
         method: "POST",
@@ -171,23 +184,10 @@ export default function App() {
     }
   };
 
-  const handleUpdatePackage = async (updatedPkg) => {
-    setPackages((prev) =>
-      prev.map((p) => (p.id === updatedPkg.id ? updatedPkg : p)),
-    );
-    try {
-      await fetch(`${API_BASE}/packages/${updatedPkg.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updatedPkg),
-      });
-    } catch (err) {
-      console.error("Failed to update package:", err);
-    }
-  };
-
   const handleDeletePackage = async (id) => {
     setPackages((prev) => prev.filter((p) => p.id !== id));
+    setAllPackagesHistory((prev) => prev.filter((p) => p.id !== id));
+
     try {
       await fetch(`${API_BASE}/packages/${id}`, {
         method: "DELETE",
@@ -211,13 +211,13 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route
                 path="/packages"
-                element={<PackagesPage packages={activePackages} />}
+                element={<PackagesPage packages={packages} />}
               />
               <Route
                 path="/book"
                 element={
                   <BookingPage
-                    packages={activePackages}
+                    packages={packages}
                     onAddBooking={handleAddBooking}
                   />
                 }
@@ -241,8 +241,8 @@ export default function App() {
                     isAuthenticated={isAuthenticated}
                     onLogout={() => setIsAuthenticated(false)}
                     packages={packages}
+                    allPackagesHistory={allPackagesHistory}
                     onAddPackage={handleAddPackage}
-                    onUpdatePackage={handleUpdatePackage}
                     onDeletePackage={handleDeletePackage}
                     bookings={bookings}
                     onAddBooking={handleAddBooking}
