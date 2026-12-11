@@ -170,6 +170,9 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <BismillahSplash />
+      <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col"></div>
+    <BrowserRouter>
       <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col">
         <Navbar
           isAuthenticated={isAuthenticated}
