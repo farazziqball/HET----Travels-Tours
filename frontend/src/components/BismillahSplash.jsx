@@ -121,12 +121,11 @@ export default function BismillahSplash() {
             </div>
           </div>
 
-          {/* Salam Greeting */}
+          {/* Salam Greeting in Matching Nastaliq Sticker Style */}
           <p
             dir="rtl"
-            lang="ar"
-            className="text-base sm:text-lg text-[#FDE68A]/90 font-semibold"
-            style={{ fontFamily: "'Amiri', serif" }}
+            lang="ur"
+            className="urdu-sticker-sm text-base sm:text-xl"
           >
             اَلسَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ
           </p>
@@ -138,17 +137,11 @@ export default function BismillahSplash() {
             <span className="h-px w-16 sm:w-24 bg-linear-to-l from-transparent to-[#F5C451]" />
           </div>
 
-          {/* Grand Arabic Bismillah Calligraphy */}
+          {/* Bismillah in Same Nastaliq + White Sticker Outline Font */}
           <h1
             dir="rtl"
-            lang="ar"
-            className="text-4xl sm:text-5xl md:text-6xl font-bold text-[#F8D06B] py-2 leading-normal"
-            style={{
-              fontFamily:
-                "'Scheherazade New', 'Amiri', 'Traditional Arabic', serif",
-              textShadow:
-                "0 2px 18px rgba(245, 196, 81, 0.45), 0 4px 10px rgba(0, 0, 0, 0.55)",
-            }}
+            lang="ur"
+            className="urdu-sticker text-3xl sm:text-5xl md:text-6xl py-2"
           >
             بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
           </h1>
