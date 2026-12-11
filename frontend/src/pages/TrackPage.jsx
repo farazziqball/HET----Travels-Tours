@@ -8,8 +8,8 @@ import {
   QrCode,
   Plane,
   Building2,
-  Car,
-  ShieldCheck,
+  Bus,
+  Download,
 } from "lucide-react";
 
 export default function TrackPage({ bookings }) {
@@ -44,7 +44,7 @@ export default function TrackPage({ bookings }) {
           </span>
         </span>
         <h2 className="text-3xl font-extrabold text-slate-900">
-          Track Your Booking, Services & Visa Arrival
+          Track Your Application, Visa & Documents
         </h2>
         <p className="text-sm text-slate-600">
           Enter your complete Booking ID (e.g.{" "}
@@ -83,43 +83,17 @@ export default function TrackPage({ bookings }) {
             </div>
           ) : (
             results.map((item) => {
-              let wf = {};
-              try {
-                if (item.workflowJson) wf = JSON.parse(item.workflowJson);
-              } catch {
-                wf = {};
-              }
-              const prog = wf.adminProgress || {};
-
-              // QR Voucher unlocks strictly after Visa Arrival / Documents Submitted
               const isVisaArrived =
-                item.status === "Visa Arrived" ||
-                item.status === "Documents Submitted" ||
-                item.status === "Visa Issued" ||
-                prog.visaArrived === true;
+                item.status === "Visa Arrived" || item.status === "Visa Issued";
 
-              const steps = [
-                {
-                  label: "Flight Tickets",
-                  done: prog.ticketBooked || isVisaArrived,
-                  icon: Plane,
-                },
-                {
-                  label: "Hotel Bookings",
-                  done: prog.hotelBooked || isVisaArrived,
-                  icon: Building2,
-                },
-                {
-                  label: "Transportation",
-                  done: prog.transportBooked || isVisaArrived,
-                  icon: Car,
-                },
-                {
-                  label: "Visa Arrived",
-                  done: isVisaArrived,
-                  icon: ShieldCheck,
-                },
-              ];
+              let workflow = {};
+              try {
+                if (item.workflowJson) workflow = JSON.parse(item.workflowJson);
+              } catch {
+                workflow = {};
+              }
+
+              const postVisaDocs = workflow.postVisaDocuments || [];
 
               return (
                 <div
@@ -172,58 +146,92 @@ export default function TrackPage({ bookings }) {
                     </div>
                   </div>
 
-                  {/* Live 4-Stage Processing Pipeline */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-                    {steps.map((st, idx) => {
-                      const Icon = st.icon;
-                      return (
-                        <div
-                          key={idx}
-                          className={`p-3 rounded-2xl border text-xs flex flex-col gap-1 ${
-                            st.done
-                              ? "bg-emerald-50/80 border-emerald-200 text-emerald-900"
-                              : "bg-slate-50 border-slate-200/80 text-slate-500"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <Icon
-                              className={`w-4 h-4 ${st.done ? "text-emerald-600" : "text-slate-400"}`}
-                            />
-                            {st.done ? (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Clock className="w-3.5 h-3.5 text-amber-500" />
-                            )}
-                          </div>
-                          <span className="font-bold mt-1">{st.label}</span>
-                          <span className="text-[10px]">
-                            {st.done ? "Completed" : "In Progress"}
-                          </span>
-                        </div>
-                      );
-                    })}
+                  {/* Step-by-Step Admin Progress Tracker */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+                    <div className="p-3 rounded-2xl bg-[#F4F7F8] border border-slate-200/80 text-xs">
+                      <p className="text-slate-500 flex items-center gap-1 font-semibold">
+                        <Plane className="w-3.5 h-3.5 text-[#0D6E6E]" /> Flight
+                        Ticket
+                      </p>
+                      <p className="font-extrabold text-slate-900 mt-1">
+                        {workflow.flightStatus || "In Review"}
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-[#F4F7F8] border border-slate-200/80 text-xs">
+                      <p className="text-slate-500 flex items-center gap-1 font-semibold">
+                        <Building2 className="w-3.5 h-3.5 text-[#0D6E6E]" />{" "}
+                        Hotel Booking
+                      </p>
+                      <p className="font-extrabold text-slate-900 mt-1">
+                        {workflow.hotelStatus || "In Review"}
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-[#F4F7F8] border border-slate-200/80 text-xs">
+                      <p className="text-slate-500 flex items-center gap-1 font-semibold">
+                        <Bus className="w-3.5 h-3.5 text-[#0D6E6E]" /> Transport
+                      </p>
+                      <p className="font-extrabold text-slate-900 mt-1">
+                        {workflow.transportStatus || "In Review"}
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-[#F4F7F8] border border-slate-200/80 text-xs">
+                      <p className="text-slate-500 flex items-center gap-1 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#0D6E6E]" />{" "}
+                        Visa Status
+                      </p>
+                      <p className="font-extrabold text-slate-900 mt-1">
+                        {workflow.visaStatus || item.status}
+                      </p>
+                    </div>
                   </div>
 
+                  {/* Step 10: Post-Visa Documents & QR E-Voucher */}
                   {isVisaArrived ? (
-                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs font-medium text-emerald-800">
-                        Alhamdulillah! Your Visa has arrived and all travel
-                        documents (QR E-Voucher) are ready.
-                      </p>
-                      <Link
-                        to={`/voucher/${item.bookingId}`}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold shadow-2xs transition shrink-0"
-                      >
-                        <QrCode className="w-4 h-4" /> View & Print Documents
-                      </Link>
+                    <div className="pt-4 border-t border-slate-100 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs font-bold text-emerald-800">
+                          Alhamdulillah! Your Visa has arrived. Your QR
+                          E-Voucher & documents are ready below.
+                        </p>
+                        <Link
+                          to={`/voucher/${item.bookingId}`}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold shadow-2xs transition shrink-0"
+                        >
+                          <QrCode className="w-4 h-4" /> View Official QR
+                          Voucher
+                        </Link>
+                      </div>
+
+                      {postVisaDocs.length > 0 && (
+                        <div className="bg-[#EDF5F5] p-4 rounded-2xl space-y-2">
+                          <p className="text-xs font-extrabold text-[#0D6E6E]">
+                            Submitted Documents from Agency (Visa, Tickets &
+                            Vouchers):
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {postVisaDocs.map((doc, idx) => (
+                              <a
+                                key={idx}
+                                href={doc.dataUrl}
+                                download={doc.title}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 hover:border-[#0D6E6E]"
+                              >
+                                <Download className="w-3.5 h-3.5 text-[#0D6E6E]" />
+                                {doc.title}
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <div className="pt-3 border-t border-slate-100">
-                      <p className="text-xs text-slate-500">
-                        Your official QR E-Voucher & final travel documents will
-                        appear here automatically as soon as your Visa arrives.
-                      </p>
-                    </div>
+                    <p className="text-xs text-slate-500 pt-2 border-t border-slate-100">
+                      Your QR E-Voucher and final travel documents will unlock
+                      automatically here once your Saudi Visa arrives.
+                    </p>
                   )}
                 </div>
               );
