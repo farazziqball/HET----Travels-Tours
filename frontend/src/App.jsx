@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import BismillahSplash from "./components/BismillahSplash";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import HomePage from "./pages/HomePage";
@@ -9,7 +10,6 @@ import TrackPage from "./pages/TrackPage";
 import LoginPage from "./pages/LoginPage";
 import AdminDashboard from "./pages/AdminDashboard";
 import VoucherPage from "./pages/VoucherPage";
-import BismillahSplash from "./components/BismillahSplash";
 
 const RAILWAY_API_BASE =
   "https://het-travels-tours-production.up.railway.app/api";
@@ -171,8 +171,6 @@ export default function App() {
   return (
     <BrowserRouter>
       <BismillahSplash />
-      <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col"></div>
-    <BrowserRouter>
       <div className="min-h-screen bg-[#F4F7F8] text-[#0F172A] flex flex-col">
         <Navbar
           isAuthenticated={isAuthenticated}
