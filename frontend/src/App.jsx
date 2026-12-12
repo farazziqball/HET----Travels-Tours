@@ -48,10 +48,10 @@ export default function App() {
   const [bookings, setBookings] = useState([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  const isExpired = (lastDate) => {
-    if (!lastDate || !lastDate.trim()) return false;
-    const todayStr = new Date().toISOString().split("T")[0];
-    return todayStr > lastDate.trim();
+  const isPackageSoldOut = (pkg) => {
+    if (!pkg || pkg.totalSeats == null || pkg.totalSeats <= 0) return false;
+    const booked = pkg.bookedSeats || 0;
+    return booked >= pkg.totalSeats;
   };
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function App() {
         if (pkgRes.ok) {
           const rawActive = await pkgRes.json();
           const list = Array.isArray(rawActive) ? rawActive : [];
-          setPackages(list.filter((p) => !isExpired(p.lastDate)));
+          setPackages(list.filter((p) => !isPackageSoldOut(p)));
         }
 
         if (allPkgRes.ok) {
@@ -86,9 +86,34 @@ export default function App() {
     loadDatabaseData();
   }, []);
 
+  const syncSeatCountLocally = (pkgId, pkgTitle, deltaSeats) => {
+    const updatePkg = (p) => {
+      const matches =
+        (pkgId && p.id === pkgId) ||
+        (!pkgId &&
+          p.title &&
+          pkgTitle &&
+          p.title.toLowerCase() === pkgTitle.toLowerCase());
+      if (!matches) return p;
+      const nextBooked = Math.max(0, (p.bookedSeats || 0) + deltaSeats);
+      return { ...p, bookedSeats: nextBooked };
+    };
+
+    setAllPackagesHistory((prev) => prev.map(updatePkg));
+    setPackages((prev) =>
+      prev.map(updatePkg).filter((p) => !isPackageSoldOut(p)),
+    );
+  };
+
   const handleAddBooking = async (newBooking) => {
     if (!newBooking.packageTitle || !newBooking.packageTitle.trim()) return;
     setBookings((prev) => [newBooking, ...prev]);
+    syncSeatCountLocally(
+      newBooking.packageId,
+      newBooking.packageTitle,
+      Number(newBooking.passengers || 0),
+    );
+
     try {
       await fetch(`${API_BASE}/bookings`, {
         method: "POST",
@@ -101,7 +126,17 @@ export default function App() {
   };
 
   const handleDeleteBooking = async (bookingId) => {
+    const target = bookings.find((b) => b.bookingId === bookingId);
     setBookings((prev) => prev.filter((b) => b.bookingId !== bookingId));
+
+    if (target) {
+      syncSeatCountLocally(
+        target.packageId,
+        target.packageTitle,
+        -Number(target.passengers || 0),
+      );
+    }
+
     try {
       await fetch(`${API_BASE}/bookings/${bookingId}`, {
         method: "DELETE",
@@ -170,7 +205,7 @@ export default function App() {
 
   const handleAddPackage = async (newPkg) => {
     setAllPackagesHistory((prev) => [newPkg, ...prev]);
-    if (!isExpired(newPkg.lastDate)) {
+    if (!isPackageSoldOut(newPkg)) {
       setPackages((prev) => [newPkg, ...prev]);
     }
     try {
