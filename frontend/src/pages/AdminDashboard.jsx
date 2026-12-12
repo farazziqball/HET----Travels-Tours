@@ -14,7 +14,6 @@ import {
   Eye,
   Upload,
   CheckCircle2,
-  Users,
   History,
   Plane,
   Building2,
@@ -438,14 +437,12 @@ export default function AdminDashboard({
     let parsedPilgrims = [];
 
     try {
-      if (booking.workflowJson)
-        parsedWorkflow = JSON.parse(booking.workflowJson);
+      if (booking.workflowJson) parsedWorkflow = JSON.parse(booking.workflowJson);
     } catch {
       parsedWorkflow = {};
     }
     try {
-      if (booking.pilgrimsJson)
-        parsedPilgrims = JSON.parse(booking.pilgrimsJson);
+      if (booking.pilgrimsJson) parsedPilgrims = JSON.parse(booking.pilgrimsJson);
     } catch {
       parsedPilgrims = [];
     }
@@ -474,8 +471,7 @@ export default function AdminDashboard({
       extractedDetails: {
         depFlight: existingExtracted.depFlight || "SV-705",
         depSector: existingExtracted.depSector || "KHI - JED",
-        depDate:
-          existingExtracted.depDate || booking.travelMonth || "2026-08-07",
+        depDate: existingExtracted.depDate || booking.travelMonth || "2026-08-07",
         depPnr: existingExtracted.depPnr || "7NDUT",
         retFlight: existingExtracted.retFlight || "SV-704",
         retSector: existingExtracted.retSector || "JED - KHI",
@@ -621,14 +617,12 @@ export default function AdminDashboard({
       parsed = {};
     }
     try {
-      if (booking.pilgrimsJson)
-        parsedPilgrims = JSON.parse(booking.pilgrimsJson);
+      if (booking.pilgrimsJson) parsedPilgrims = JSON.parse(booking.pilgrimsJson);
     } catch {
       parsedPilgrims = [];
     }
     try {
-      if (booking.workflowJson)
-        parsedWorkflow = JSON.parse(booking.workflowJson);
+      if (booking.workflowJson) parsedWorkflow = JSON.parse(booking.workflowJson);
     } catch {
       parsedWorkflow = {};
     }
@@ -768,8 +762,8 @@ export default function AdminDashboard({
                           onClick={() => openWorkflowModal(b)}
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition"
                         >
-                          <ClipboardCheck className="w-3.5 h-3.5" /> Upload Docs
-                          & Extract
+                          <ClipboardCheck className="w-3.5 h-3.5" /> Upload
+                          Docs & Extract
                         </button>
 
                         {isVisaUploaded ? (
@@ -1055,9 +1049,8 @@ export default function AdminDashboard({
               </h3>
             </div>
             <p className="text-xs text-slate-500">
-              When all seats of a package are booked, it automatically
-              disappears from customer view while its history stays saved in the
-              database.
+              When all seats of a package are booked, it automatically disappears
+              from customer view while its history stays saved in the database.
             </p>
 
             {soldOutPackages.length === 0 ? (
