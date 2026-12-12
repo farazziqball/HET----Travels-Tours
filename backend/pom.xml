@@ -66,3 +66,4 @@
 	</build>
 
 </project>
+<!-- Maven Configuration: Manages Java 17, Spring Boot Web, JPA, and PostgreSQL dependencies -->
