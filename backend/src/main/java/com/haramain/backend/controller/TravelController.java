@@ -26,11 +26,13 @@ public class TravelController {
     }
 
     private boolean isPackageSoldOut(TravelPackage pkg) {
-        if (pkg.getTotalSeats() == null || pkg.getTotalSeats() <= 0) {
+        Integer totalSeats = pkg.getTotalSeats();
+        if (totalSeats == null || totalSeats <= 0) {
             return false;
         }
-        int booked = pkg.getBookedSeats() != null ? pkg.getBookedSeats() : 0;
-        return booked >= pkg.getTotalSeats();
+        Integer bookedSeats = pkg.getBookedSeats();
+        int booked = bookedSeats != null ? bookedSeats : 0;
+        return booked >= totalSeats;
     }
 
     // Customer Display: Only packages with available seats
@@ -95,9 +97,11 @@ public class TravelController {
 
         if (matchedPkgOpt.isPresent()) {
             TravelPackage pkg = matchedPkgOpt.get();
-            if (pkg.getTotalSeats() != null && pkg.getTotalSeats() > 0) {
-                int currentBooked = pkg.getBookedSeats() != null ? pkg.getBookedSeats() : 0;
-                int remaining = pkg.getTotalSeats() - currentBooked;
+            Integer totalSeats = pkg.getTotalSeats();
+            if (totalSeats != null && totalSeats > 0) {
+                Integer bookedSeats = pkg.getBookedSeats();
+                int currentBooked = bookedSeats != null ? bookedSeats : 0;
+                int remaining = totalSeats - currentBooked;
                 if (booking.getPassengers() > remaining) {
                     return ResponseEntity.badRequest().body("Not enough seats available in this package.");
                 }
@@ -166,8 +170,9 @@ public class TravelController {
 
             if (pkgOpt.isPresent()) {
                 TravelPackage pkg = pkgOpt.get();
-                if (pkg.getBookedSeats() != null && pkg.getBookedSeats() > 0) {
-                    pkg.setBookedSeats(Math.max(0, pkg.getBookedSeats() - booking.getPassengers()));
+                Integer bookedSeats = pkg.getBookedSeats();
+                if (bookedSeats != null && bookedSeats > 0) {
+                    pkg.setBookedSeats(Math.max(0, bookedSeats - booking.getPassengers()));
                     packageRepository.save(pkg);
                 }
             }
