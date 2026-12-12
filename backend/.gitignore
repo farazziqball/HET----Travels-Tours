@@ -1,3 +1,5 @@
+# Ignore compiled build folders, IDE files, and secret .env credentials from Git
+.env
 HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
