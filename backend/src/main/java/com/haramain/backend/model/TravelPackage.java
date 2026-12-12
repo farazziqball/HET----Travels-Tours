@@ -1,181 +1,84 @@
-package com.haramain.backend.controller;
+package com.haramain.backend.model;
 
-import com.haramain.backend.model.Booking;
-import com.haramain.backend.model.TravelPackage;
-import com.haramain.backend.repository.BookingRepository;
-import com.haramain.backend.repository.PackageRepository;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
+import jakarta.persistence.*;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
-@RestController
-@RequestMapping("/api")
-@CrossOrigin(origins = "*")
-public class TravelController {
+@Entity
+@Table(name = "packages")
+public class TravelPackage {
 
-    private final PackageRepository packageRepository;
-    private final BookingRepository bookingRepository;
+    @Id
+    private String id;
 
-    public TravelController(PackageRepository packageRepository, BookingRepository bookingRepository) {
-        this.packageRepository = packageRepository;
-        this.bookingRepository = bookingRepository;
-    }
+    private String category;
+    private String title;
 
-    private boolean isPackageSoldOut(TravelPackage pkg) {
-        if (pkg.getTotalSeats() == null || pkg.getTotalSeats() <= 0) {
-            return false;
-        }
-        int booked = pkg.getBookedSeats() != null ? pkg.getBookedSeats() : 0;
-        return booked >= pkg.getTotalSeats();
-    }
+    @Column(columnDefinition = "TEXT")
+    private String urduTitle;
 
-    // Customer Display: Only packages with available seats
-    @GetMapping("/packages")
-    public List<TravelPackage> getActivePackages() {
-        return packageRepository.findAll()
-                .stream()
-                .filter(pkg -> !isPackageSoldOut(pkg))
-                .collect(Collectors.toList());
-    }
+    private String duration;
+    private String distance;
+    private String priceQuad;
+    private String priceTriple;
+    private String priceDouble;
+    private boolean popular;
 
-    // Admin History & Management: All packages (active + sold-out/expired)
-    @GetMapping("/packages/all")
-    public List<TravelPackage> getAllPackagesForAdmin() {
-        return packageRepository.findAll();
-    }
+    private Integer totalSeats;
+    private Integer bookedSeats;
 
-    @PostMapping("/packages")
-    public TravelPackage createPackage(@RequestBody TravelPackage pkg) {
-        if (pkg.getBookedSeats() == null) {
-            pkg.setBookedSeats(0);
-        }
-        return packageRepository.save(pkg);
-    }
+    @Column(columnDefinition = "TEXT")
+    private String availableDates;
 
-    @DeleteMapping("/packages/{id}")
-    public ResponseEntity<Void> deletePackage(@PathVariable String id) {
-        if (packageRepository.existsById(id)) {
-            packageRepository.deleteById(id);
-            return ResponseEntity.ok().build();
-        }
-        return ResponseEntity.notFound().build();
-    }
+    @Column(columnDefinition = "TEXT")
+    private String imageUrl;
 
-    @GetMapping("/bookings")
-    public List<Booking> getAllBookings() {
-        return bookingRepository.findAll();
-    }
+    @ElementCollection(fetch = FetchType.EAGER)
+    private List<String> features;
 
-    @GetMapping("/bookings/{bookingId}")
-    public ResponseEntity<Booking> getBookingById(@PathVariable String bookingId) {
-        return bookingRepository.findById(bookingId)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
+    public TravelPackage() {}
 
-    @PostMapping("/bookings")
-    public ResponseEntity<?> createBooking(@RequestBody Booking booking) {
-        if (booking.getPackageTitle() == null || booking.getPackageTitle().trim().isEmpty()) {
-            return ResponseEntity.badRequest().body("Package selection is required.");
-        }
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
 
-        // Find matching package and deduct seats
-        Optional<TravelPackage> matchedPkgOpt = Optional.empty();
-        if (booking.getPackageId() != null && !booking.getPackageId().isEmpty()) {
-            matchedPkgOpt = packageRepository.findById(booking.getPackageId());
-        }
-        if (matchedPkgOpt.isEmpty()) {
-            matchedPkgOpt = packageRepository.findAll().stream()
-                    .filter(p -> p.getTitle() != null && p.getTitle().equalsIgnoreCase(booking.getPackageTitle().trim()))
-                    .findFirst();
-        }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
 
-        if (matchedPkgOpt.isPresent()) {
-            TravelPackage pkg = matchedPkgOpt.get();
-            if (pkg.getTotalSeats() != null && pkg.getTotalSeats() > 0) {
-                int currentBooked = pkg.getBookedSeats() != null ? pkg.getBookedSeats() : 0;
-                int remaining = pkg.getTotalSeats() - currentBooked;
-                if (booking.getPassengers() > remaining) {
-                    return ResponseEntity.badRequest().body("Not enough seats available in this package.");
-                }
-                pkg.setBookedSeats(currentBooked + booking.getPassengers());
-                packageRepository.save(pkg);
-            }
-        }
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
 
-        return ResponseEntity.ok(bookingRepository.save(booking));
-    }
+    public String getUrduTitle() { return urduTitle; }
+    public void setUrduTitle(String urduTitle) { this.urduTitle = urduTitle; }
 
-    @PatchMapping("/bookings/{bookingId}/status")
-    public ResponseEntity<Booking> updateBookingStatus(
-            @PathVariable String bookingId,
-            @RequestBody Map<String, String> payload) {
-        return bookingRepository.findById(bookingId)
-                .map(booking -> {
-                    booking.setStatus(payload.get("status"));
-                    return ResponseEntity.ok(bookingRepository.save(booking));
-                })
-                .orElse(ResponseEntity.notFound().build());
-    }
+    public String getDuration() { return duration; }
+    public void setDuration(String duration) { this.duration = duration; }
 
-    @PatchMapping("/bookings/{bookingId}/workflow")
-    public ResponseEntity<Booking> updateBookingWorkflow(
-            @PathVariable String bookingId,
-            @RequestBody Map<String, String> payload) {
-        return bookingRepository.findById(bookingId)
-                .map(booking -> {
-                    if (payload.containsKey("workflowJson")) {
-                        booking.setWorkflowJson(payload.get("workflowJson"));
-                    }
-                    if (payload.containsKey("status")) {
-                        booking.setStatus(payload.get("status"));
-                    }
-                    if (payload.containsKey("voucherJson")) {
-                        booking.setVoucherJson(payload.get("voucherJson"));
-                    }
-                    return ResponseEntity.ok(bookingRepository.save(booking));
-                })
-                .orElse(ResponseEntity.notFound().build());
-    }
+    public String getDistance() { return distance; }
+    public void setDistance(String distance) { this.distance = distance; }
 
-    @PutMapping("/bookings/{bookingId}/voucher")
-    public ResponseEntity<Booking> updateVoucherDetails(
-            @PathVariable String bookingId,
-            @RequestBody Map<String, String> payload) {
-        return bookingRepository.findById(bookingId)
-                .map(booking -> {
-                    booking.setVoucherJson(payload.get("voucherJson"));
-                    return ResponseEntity.ok(bookingRepository.save(booking));
-                })
-                .orElse(ResponseEntity.notFound().build());
-    }
+    public String getPriceQuad() { return priceQuad; }
+    public void setPriceQuad(String priceQuad) { this.priceQuad = priceQuad; }
 
-    @DeleteMapping("/bookings/{bookingId}")
-    public ResponseEntity<Void> deleteBooking(@PathVariable String bookingId) {
-        Optional<Booking> bookingOpt = bookingRepository.findById(bookingId);
-        if (bookingOpt.isPresent()) {
-            Booking booking = bookingOpt.get();
-            Optional<TravelPackage> pkgOpt = (booking.getPackageId() != null && !booking.getPackageId().isEmpty())
-                    ? packageRepository.findById(booking.getPackageId())
-                    : packageRepository.findAll().stream()
-                        .filter(p -> p.getTitle() != null && p.getTitle().equalsIgnoreCase(booking.getPackageTitle()))
-                        .findFirst();
+    public String getPriceTriple() { return priceTriple; }
+    public void setPriceTriple(String priceTriple) { this.priceTriple = priceTriple; }
 
-            if (pkgOpt.isPresent()) {
-                TravelPackage pkg = pkgOpt.get();
-                if (pkg.getBookedSeats() != null && pkg.getBookedSeats() > 0) {
-                    pkg.setBookedSeats(Math.max(0, pkg.getBookedSeats() - booking.getPassengers()));
-                    packageRepository.save(pkg);
-                }
-            }
+    public String getPriceDouble() { return priceDouble; }
+    public void setPriceDouble(String priceDouble) { this.priceDouble = priceDouble; }
 
-            bookingRepository.deleteById(bookingId);
-            return ResponseEntity.ok().build();
-        }
-        return ResponseEntity.notFound().build();
-    }
+    public boolean isPopular() { return popular; }
+    public void setPopular(boolean popular) { this.popular = popular; }
+
+    public Integer getTotalSeats() { return totalSeats; }
+    public void setTotalSeats(Integer totalSeats) { this.totalSeats = totalSeats; }
+
+    public Integer getBookedSeats() { return bookedSeats; }
+    public void setBookedSeats(Integer bookedSeats) { this.bookedSeats = bookedSeats; }
+
+    public String getAvailableDates() { return availableDates; }
+    public void setAvailableDates(String availableDates) { this.availableDates = availableDates; }
+
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+
+    public List<String> getFeatures() { return features; }
+    public void setFeatures(List<String> features) { this.features = features; }
 }
