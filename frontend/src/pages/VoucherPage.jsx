@@ -64,23 +64,37 @@ export default function VoucherPage({ bookings }) {
     workflow = {};
   }
 
-  const isVisaUploaded = Boolean(workflow.uploadedDocuments?.visaDoc);
+  const docs = workflow.uploadedDocuments || {};
+  const areAllFourUploaded = Boolean(
+    docs.ticketDoc &&
+    docs.hotelDoc &&
+    docs.transportDoc &&
+    docs.visaDoc &&
+    booking.voucherJson,
+  );
 
-  if (!isVisaUploaded) {
+  if (!areAllFourUploaded) {
+    const missing = [
+      !docs.ticketDoc && "Flight Ticket",
+      !docs.hotelDoc && "Hotel Voucher",
+      !docs.transportDoc && "Transport Voucher",
+      !docs.visaDoc && "Approved Visa",
+    ].filter(Boolean);
+
     return (
       <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
         <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
           <Clock className="w-7 h-7" />
         </div>
         <h2 className="text-2xl font-extrabold text-slate-900">
-          QR E-Voucher Locked Until Visa Upload
+          QR E-Voucher Locked Until All 4 Documents Are Uploaded
         </h2>
         <p className="text-sm text-slate-600">
           Booking <span className="font-bold">#{booking.bookingId}</span> is
-          currently at stage:{" "}
-          <span className="font-bold text-amber-800">{booking.status}</span>.
-          The official QR E-Voucher unlocks automatically once Admin uploads the
-          approved Visa document.
+          still awaiting:{" "}
+          <span className="font-bold text-amber-800">{missing.join(", ")}</span>
+          . The QR E-Voucher generates automatically once all 4 documents are
+          uploaded and extracted.
         </p>
         <Link
           to="/track"
@@ -124,77 +138,11 @@ export default function VoucherPage({ bookings }) {
           },
         ]);
 
-  const formattedRoomLabel =
-    booking.roomType === "Sharing"
-      ? "SHARING"
-      : `1 ${booking.roomType.split(" ")[0].toUpperCase()}`;
-
-  const hotels = custom.hotels || [
-    {
-      hotelName:
-        "SARI MARMARAH / SARIYA AL TALAIYA / SHAMOOQ AL MAQAM / SIMILAR",
-      city: "MAKKAH",
-      beds: booking.passengers,
-      rooms: 1,
-      roomType: formattedRoomLabel,
-      nights: 6,
-      checkIn: "07-08-2026",
-      checkInTime: "16:00",
-      checkOut: "13-08-2026",
-      checkOutTime: "12:00",
-    },
-    {
-      hotelName: "RETAJ AL MADINA / SIMILAR",
-      city: "MADINAH",
-      beds: booking.passengers,
-      rooms: 1,
-      roomType: formattedRoomLabel,
-      nights: 5,
-      checkIn: "13-08-2026",
-      checkInTime: "16:00",
-      checkOut: "18-08-2026",
-      checkOutTime: "12:00",
-    },
-    {
-      hotelName:
-        "SARI MARMARAH / SARIYA AL TALAIYA / SHAMOOQ AL MAQAM / SIMILAR",
-      city: "MAKKAH",
-      beds: booking.passengers,
-      rooms: 1,
-      roomType: formattedRoomLabel,
-      nights: 8,
-      checkIn: "18-08-2026",
-      checkInTime: "16:00",
-      checkOut: "26-08-2026",
-      checkOutTime: "12:00",
-    },
-  ];
-
-  const flights = custom.flights || [
-    {
-      type: "Departure",
-      flight: "SV-705",
-      sector: "KHI - JED",
-      date: booking.travelMonth || "2026-08-07",
-      depTime: "03:15:00",
-      arrTime: "05:15:00",
-      pnr: "7NDUT",
-    },
-    {
-      type: "Arrival",
-      flight: "SV-704",
-      sector: "JED - KHI",
-      date: "2026-08-26",
-      depTime: "19:15:00",
-      arrTime: "01:20:00",
-      pnr: "7NDIJT",
-    },
-  ];
-
+  const hotels = custom.hotels || [];
+  const flights = custom.flights || [];
   const totalNights = hotels.reduce((sum, h) => sum + Number(h.nights || 0), 0);
 
-  const rawRoute =
-    custom.routePlan || "KHI - JED - MAKKAH - MADINAH - MAKKAH - JED - KHI";
+  const rawRoute = custom.routePlan || "";
   const routeStops = rawRoute
     .split(/[-–→,>]+/)
     .map((s) => s.trim().toUpperCase())
@@ -284,7 +232,9 @@ export default function VoucherPage({ bookings }) {
             <div className="text-left pr-4">
               <p className="font-extrabold text-xs text-black">Package</p>
               <p className="font-bold text-xs text-black mt-0.5">
-                Days {totalNights + 1}
+                {totalNights > 0
+                  ? `Days ${totalNights + 1}`
+                  : booking.travelMonth}
               </p>
             </div>
           </div>
@@ -384,43 +334,54 @@ export default function VoucherPage({ bookings }) {
               </tr>
             </thead>
             <tbody>
-              {hotels.map((h, idx) => (
-                <tr
-                  key={idx}
-                  className={idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"}
-                >
-                  <td className="border border-slate-300 px-2 py-1 font-bold text-black">
-                    {h.hotelName}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1">
-                    {h.city}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1 text-center">
-                    {h.beds}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1 text-center">
-                    {h.rooms || 1}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1 font-bold">
-                    {h.roomType}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1 text-center">
-                    {h.nights}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1">
-                    {h.checkIn}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1">
-                    {h.checkInTime}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1">
-                    {h.checkOut}
-                  </td>
-                  <td className="border border-slate-300 px-1.5 py-1">
-                    {h.checkOutTime}
+              {hotels.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={10}
+                    className="border border-slate-300 px-2 py-2 text-center text-slate-500"
+                  >
+                    Hotel details attached in verified voucher
                   </td>
                 </tr>
-              ))}
+              ) : (
+                hotels.map((h, idx) => (
+                  <tr
+                    key={idx}
+                    className={idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"}
+                  >
+                    <td className="border border-slate-300 px-2 py-1 font-bold text-black">
+                      {h.hotelName}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1">
+                      {h.city}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      {h.beds}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      {h.rooms || 1}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1 font-bold">
+                      {h.roomType}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1 text-center">
+                      {h.nights || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1">
+                      {h.checkIn || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1">
+                      {h.checkInTime || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1">
+                      {h.checkOut || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-1.5 py-1">
+                      {h.checkOutTime || "-"}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -443,32 +404,45 @@ export default function VoucherPage({ bookings }) {
               </tr>
             </thead>
             <tbody>
-              {flights.map((f, idx) => (
-                <tr
-                  key={idx}
-                  className={idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"}
-                >
-                  <td className="border border-slate-300 px-2 py-1">
-                    {f.type}
+              {flights.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="border border-slate-300 px-2 py-2 text-center text-slate-500"
+                  >
+                    Flight ticket details attached in verified document
                   </td>
-                  <td className="border border-slate-300 px-2 py-1">
-                    {f.flight}
-                  </td>
-                  <td className="border border-slate-300 px-2 py-1">
-                    {f.sector}
-                  </td>
-                  <td className="border border-slate-300 px-2 py-1">
-                    {f.date}
-                  </td>
-                  <td className="border border-slate-300 px-2 py-1">
-                    {f.depTime}
-                  </td>
-                  <td className="border border-slate-300 px-2 py-1">
-                    {f.arrTime}
-                  </td>
-                  <td className="border border-slate-300 px-2 py-1">{f.pnr}</td>
                 </tr>
-              ))}
+              ) : (
+                flights.map((f, idx) => (
+                  <tr
+                    key={idx}
+                    className={idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"}
+                  >
+                    <td className="border border-slate-300 px-2 py-1">
+                      {f.type}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-1">
+                      {f.flight || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-1">
+                      {f.sector || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-1">
+                      {f.date || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-1">
+                      {f.depTime || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-1">
+                      {f.arrTime || "-"}
+                    </td>
+                    <td className="border border-slate-300 px-2 py-1">
+                      {f.pnr || "-"}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -491,23 +465,29 @@ export default function VoucherPage({ bookings }) {
                   PLAN
                 </td>
                 <td className="border border-slate-300 px-2.5 py-2">
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    {routeStops.map((stop, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5"
-                      >
+                  {routeStops.length === 0 ? (
+                    <span className="text-slate-500">
+                      Complete Saudi Ground Transport Included
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      {routeStops.map((stop, idx) => (
                         <span
-                          className={`${stop.color} text-white font-bold text-[9.5px] px-2.5 py-0.5 rounded-sm`}
+                          key={idx}
+                          className="inline-flex items-center gap-1.5"
                         >
-                          {stop.name}
+                          <span
+                            className={`${stop.color} text-white font-bold text-[9.5px] px-2.5 py-0.5 rounded-sm`}
+                          >
+                            {stop.name}
+                          </span>
+                          {idx < routeStops.length - 1 && (
+                            <span className="text-slate-400 font-bold">→</span>
+                          )}
                         </span>
-                        {idx < routeStops.length - 1 && (
-                          <span className="text-slate-400 font-bold">→</span>
-                        )}
-                      </span>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </td>
               </tr>
             </tbody>
