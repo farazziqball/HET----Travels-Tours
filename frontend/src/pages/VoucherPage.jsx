@@ -57,23 +57,30 @@ export default function VoucherPage({ bookings }) {
     );
   }
 
-  const isVisaArrived =
-    booking.status === "Visa Arrived" || booking.status === "Visa Issued";
+  let workflow = {};
+  try {
+    if (booking.workflowJson) workflow = JSON.parse(booking.workflowJson);
+  } catch {
+    workflow = {};
+  }
 
-  if (!isVisaArrived) {
+  const isVisaUploaded = Boolean(workflow.uploadedDocuments?.visaDoc);
+
+  if (!isVisaUploaded) {
     return (
       <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
         <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
           <Clock className="w-7 h-7" />
         </div>
         <h2 className="text-2xl font-extrabold text-slate-900">
-          QR E-Voucher Pending Visa Arrival
+          QR E-Voucher Locked Until Visa Upload
         </h2>
         <p className="text-sm text-slate-600">
           Booking <span className="font-bold">#{booking.bookingId}</span> is
           currently at stage:{" "}
           <span className="font-bold text-amber-800">{booking.status}</span>.
-          The official QR E-Voucher is generated after Visa Arrival.
+          The official QR E-Voucher unlocks automatically once Admin uploads the
+          approved Visa document.
         </p>
         <Link
           to="/track"
@@ -168,7 +175,7 @@ export default function VoucherPage({ bookings }) {
       type: "Departure",
       flight: "SV-705",
       sector: "KHI - JED",
-      date: "2026-08-07",
+      date: booking.travelMonth || "2026-08-07",
       depTime: "03:15:00",
       arrTime: "05:15:00",
       pnr: "7NDUT",
@@ -289,7 +296,7 @@ export default function VoucherPage({ bookings }) {
                 {booking.packageTitle}
               </p>
               <p className="text-[10px] text-slate-600">
-                Hotel + Transport + Ticket
+                Hotel + Transport + Ticket + Visa
               </p>
             </div>
             <div className="text-left pr-2">
