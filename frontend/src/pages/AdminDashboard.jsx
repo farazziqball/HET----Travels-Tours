@@ -20,82 +20,207 @@ import {
   Bus,
   FileCheck2,
   Sparkles,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 
 /**
- * Extracts structured Flight, Hotel, Transport & Visa fields from uploaded document text/JSON/filename
+ * Reads text from PDF binary streams, plain text/JSON files, or runs browser OCR on images
  */
-function extractDataFromUploadedDocument(docType, fileName, rawText) {
-  const extracted = {};
-  const cleanName = (fileName || "").toUpperCase();
-  const text = (rawText || "").toString();
+async function readTextFromFile(file) {
+  if (!file) return "";
 
-  // Attempt JSON extraction if structured voucher JSON/text is uploaded
-  try {
-    const parsed = JSON.parse(text);
-    if (parsed && typeof parsed === "object") {
-      return parsed;
-    }
-  } catch {
-    // Continue with regex extraction from text/PDF content or file name
+  // 1. Plain text or JSON
+  if (
+    file.type === "application/json" ||
+    file.type === "text/plain" ||
+    file.name.toLowerCase().endsWith(".txt") ||
+    file.name.toLowerCase().endsWith(".json")
+  ) {
+    return await file.text();
   }
 
-  const combined = `${cleanName}\n${text}`;
+  // 2. PDF text stream extraction (extracts text objects inside PDF without external build dependencies)
+  if (
+    file.type === "application/pdf" ||
+    file.name.toLowerCase().endsWith(".pdf")
+  ) {
+    try {
+      const buffer = await file.arrayBuffer();
+      const decoder = new TextDecoder("latin1");
+      const rawPdf = decoder.decode(buffer);
+
+      // Extract parenthesized PDF text literals (Tj / TJ operators) and readable ASCII runs
+      const literalMatches = [...rawPdf.matchAll(/\(([^()\\]{2,120})\)/g)].map(
+        (m) => m[1],
+      );
+      const asciiRuns =
+        rawPdf.match(/[A-Za-z0-9][A-Za-z0-9\s\-/:.,@#]{4,120}/g) || [];
+
+      return `${literalMatches.join(" ")}\n${asciiRuns.join("\n")}`;
+    } catch {
+      return "";
+    }
+  }
+
+  // 3. Image OCR (JPG / PNG / WEBP) via dynamic Tesseract.js CDN if available
+  if (file.type.startsWith("image/")) {
+    try {
+      if (!window.Tesseract) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src =
+            "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+      }
+      if (window.Tesseract) {
+        const result = await window.Tesseract.recognize(file, "eng");
+        return result?.data?.text || "";
+      }
+    } catch {
+      return "";
+    }
+  }
+
+  return "";
+}
+
+/**
+ * Extracts real Flight, Hotel, Transport & Visa fields from uploaded document content & filename
+ */
+function parseStructuredDocumentData(docType, fileName, extractedText) {
+  const result = {};
+  const text = (extractedText || "").trim();
+
+  // If valid JSON voucher data was uploaded
+  try {
+    const parsedJson = JSON.parse(text);
+    if (parsedJson && typeof parsedJson === "object") {
+      return parsedJson;
+    }
+  } catch {
+    // Proceed with pattern extraction
+  }
+
+  const combined = `${fileName || ""}\n${text}`;
 
   if (docType === "ticket") {
-    const flightMatch = combined.match(/\b([A-Z]{2}[-\s]?\d{3,4})\b/);
-    const sectorMatch = combined.match(
-      /\b(KHI|ISB|LHE|PEW|MUX|SKT|JED|MED|RUH)\s*[-–/]\s*(KHI|ISB|LHE|PEW|MUX|SKT|JED|MED|RUH)\b/i,
-    );
-    const pnrMatch = combined.match(
-      /(?:PNR|BOOKING\s*REF|RECORD\s*LOCATOR)[:\s#-]*([A-Z0-9]{5,7})/i,
-    );
-    const dateMatch = combined.match(
-      /\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4})\b/,
-    );
+    // Airline flight code e.g. SV 705, PK-731, PA 470, XY 315, ER 801
+    const flights = [
+      ...combined.matchAll(
+        /\b(SV|PK|PA|ER|PF|XY|F3|GF|EK|QR|EY|FZ|G9)[-\s]?(\d{3,4})\b/gi,
+      ),
+    ];
+    if (flights[0]) {
+      result.depFlight = `${flights[0][1].toUpperCase()}-${flights[0][2]}`;
+    }
+    if (flights[1]) {
+      result.retFlight = `${flights[1][1].toUpperCase()}-${flights[1][2]}`;
+    }
 
-    if (flightMatch) extracted.flight = flightMatch[1].toUpperCase();
-    if (sectorMatch)
-      extracted.sector = `${sectorMatch[1].toUpperCase()} - ${sectorMatch[2].toUpperCase()}`;
-    if (pnrMatch) extracted.pnr = pnrMatch[1].toUpperCase();
-    if (dateMatch) extracted.date = dateMatch[1];
+    // Airport sectors e.g. KHI - JED, JED - KHI
+    const sectors = [
+      ...combined.matchAll(
+        /\b(KHI|ISB|LHE|PEW|MUX|SKT|UET|JED|MED|RUH|DMM)\s*(?:[-–/→]|TO)\s*(KHI|ISB|LHE|PEW|MUX|SKT|UET|JED|MED|RUH|DMM)\b/gi,
+      ),
+    ];
+    if (sectors[0]) {
+      result.depSector = `${sectors[0][1].toUpperCase()} - ${sectors[0][2].toUpperCase()}`;
+    }
+    if (sectors[1]) {
+      result.retSector = `${sectors[1][1].toUpperCase()} - ${sectors[1][2].toUpperCase()}`;
+    }
+
+    // PNR / Booking Reference (5-7 alphanumeric code)
+    const pnrMatch = combined.match(
+      /(?:PNR|BOOKING\s*REF(?:ERENCE)?|RECORD\s*LOCATOR|RESERVATION\s*CODE)[:\s#-]*([A-Z0-9]{5,7})\b/i,
+    );
+    if (pnrMatch) {
+      result.depPnr = pnrMatch[1].toUpperCase();
+      result.retPnr = pnrMatch[1].toUpperCase();
+    }
+
+    // Flight Dates
+    const dates = [
+      ...combined.matchAll(
+        /\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4}|\d{1,2}\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s+\d{4})\b/gi,
+      ),
+    ];
+    if (dates[0]) result.depDate = dates[0][1].toUpperCase();
+    if (dates[1]) result.retDate = dates[1][1].toUpperCase();
+
+    // Departure / Arrival Times
+    const times = [
+      ...combined.matchAll(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/g),
+    ];
+    if (times[0]) result.depTime = times[0][0];
+    if (times[1]) result.arrTime = times[1][0];
+    if (times[2]) result.retDepTime = times[2][0];
+    if (times[3]) result.retArrTime = times[3][0];
   }
 
   if (docType === "hotel") {
-    const makkahHotelMatch = combined.match(
-      /(?:MAKKAH\s*HOTEL|HOTEL\s*MAKKAH)[:\s-]+([A-Z0-9\s/]+?)(?:\r|\n|$)/i,
+    const makkahMatch = combined.match(
+      /(?:MAKKAH\s*HOTEL|HOTEL\s*(?:IN\s*)?MAKKAH|MAKKAH)[:\s-]+([A-Z0-9\s&/.-]{3,65}?)(?:\r|\n|,|MADINAH|CHECK|$)/i,
     );
-    const madinahHotelMatch = combined.match(
-      /(?:MADINAH\s*HOTEL|MADINA\s*HOTEL|HOTEL\s*MADINAH)[:\s-]+([A-Z0-9\s/]+?)(?:\r|\n|$)/i,
+    const madinahMatch = combined.match(
+      /(?:MADINAH\s*HOTEL|MADINA\s*HOTEL|HOTEL\s*(?:IN\s*)?MADINAH|MADINAH|MADINA)[:\s-]+([A-Z0-9\s&/.-]{3,65}?)(?:\r|\n|,|MAKKAH|CHECK|$)/i,
     );
-    const nightsMatch = combined.match(/(\d{1,2})\s*NIGHTS?/i);
 
-    if (makkahHotelMatch)
-      extracted.makkahHotel = makkahHotelMatch[1].trim().toUpperCase();
-    if (madinahHotelMatch)
-      extracted.madinahHotel = madinahHotelMatch[1].trim().toUpperCase();
-    if (nightsMatch) extracted.nights = Number(nightsMatch[1]);
+    if (makkahMatch && makkahMatch[1].trim().length >= 3) {
+      result.makkahHotel = makkahMatch[1].trim().toUpperCase();
+    }
+    if (madinahMatch && madinahMatch[1].trim().length >= 3) {
+      result.madinahHotel = madinahMatch[1].trim().toUpperCase();
+    }
+
+    const nightsMatches = [...combined.matchAll(/(\d{1,2})\s*NIGHTS?/gi)];
+    if (nightsMatches[0]) result.makkahNights1 = Number(nightsMatches[0][1]);
+    if (nightsMatches[1]) result.madinahNights = Number(nightsMatches[1][1]);
+    if (nightsMatches[2]) result.makkahNights2 = Number(nightsMatches[2][1]);
+
+    const checkDates = [
+      ...combined.matchAll(/\b(\d{2}[-/]\d{2}[-/]\d{4}|\d{4}-\d{2}-\d{2})\b/g),
+    ];
+    if (checkDates[0]) result.makkahCheckIn1 = checkDates[0][1];
+    if (checkDates[1]) result.makkahCheckOut1 = checkDates[1][1];
+    if (checkDates[2]) result.madinahCheckIn = checkDates[2][1];
+    if (checkDates[3]) result.madinahCheckOut = checkDates[3][1];
   }
 
   if (docType === "transport") {
     const routeMatch = combined.match(
-      /(?:ROUTE|PLAN)[:\s-]+([A-Z\s\-–→>]+?)(?:\r|\n|$)/i,
+      /(?:ROUTE\s*PLAN|ROUTE|ITINERARY)[:\s-]+([A-Z\s\-–→>]{6,80}?)(?:\r|\n|$)/i,
     );
-    if (routeMatch) {
-      extracted.routePlan = routeMatch[1].trim().toUpperCase();
+    if (routeMatch && routeMatch[1].trim().length >= 6) {
+      result.routePlan = routeMatch[1].trim().toUpperCase();
     } else {
-      extracted.routePlan = "KHI - JED - MAKKAH - MADINAH - MAKKAH - JED - KHI";
+      // Detect city sequence mentioned in transport document
+      const cities = [
+        ...combined.matchAll(
+          /\b(KHI|ISB|LHE|PEW|JED|JEDDAH|MAKKAH|MADINAH|MADINA)\b/gi,
+        ),
+      ].map((m) => m[1].toUpperCase());
+      const deduped = cities.filter((c, i) => i === 0 || c !== cities[i - 1]);
+      if (deduped.length >= 2) {
+        result.routePlan = deduped.join(" - ");
+      }
     }
   }
 
   if (docType === "visa") {
-    const visaNoMatch = combined.match(
-      /(?:VISA\s*(?:NO|NUMBER)|E-?VISA)[:\s#-]*([A-Z0-9]{8,14})/i,
+    const visaMatch = combined.match(
+      /(?:VISA\s*(?:NO|NUMBER)|E-?VISA|MOFA\s*NO)[:\s#-]*([A-Z0-9]{8,15})\b/i,
     );
-    if (visaNoMatch) extracted.visaNumber = visaNoMatch[1].toUpperCase();
+    if (visaMatch) {
+      result.visaNumber = visaMatch[1].toUpperCase();
+    }
   }
 
-  return extracted;
+  return result;
 }
 
 export default function AdminDashboard({
@@ -139,8 +264,10 @@ export default function AdminDashboard({
   // Admin Workflow & Approved Document Upload Modal
   const [workflowBooking, setWorkflowBooking] = useState(null);
   const [workflowForm, setWorkflowForm] = useState(null);
+  const [extractingDoc, setExtractingDoc] = useState("");
+  const [workflowError, setWorkflowError] = useState("");
 
-  // Voucher Editor Modal State (Unlocked when Visa document is uploaded)
+  // Voucher Editor Modal State (Unlocked ONLY when all 4 documents are uploaded)
   const [editingBooking, setEditingBooking] = useState(null);
   const [voucherForm, setVoucherForm] = useState(null);
 
@@ -154,6 +281,11 @@ export default function AdminDashboard({
       p.totalSeats > 0 &&
       (p.bookedSeats || 0) >= p.totalSeats,
   );
+
+  const areAllFourDocsUploaded = (docs) =>
+    Boolean(
+      docs?.ticketDoc && docs?.hotelDoc && docs?.transportDoc && docs?.visaDoc,
+    );
 
   // Compress uploaded flyer picture
   const handlePackageImageUpload = (e) => {
@@ -215,6 +347,9 @@ export default function AdminDashboard({
     setManualBooking({ ...manualBooking, pilgrimsList: updated });
   };
 
+  /**
+   * Builds QR E-Voucher strictly from extracted document details & pilgrim records (NO hardcoded fake values)
+   */
   const buildVoucherFromExtractedData = (
     bookingRecord,
     overridePilgrims,
@@ -234,11 +369,73 @@ export default function AdminDashboard({
         ? "SHARING"
         : `1 ${bookingRecord.roomType.split(" ")[0].toUpperCase()}`;
 
-    const makkahHotelName =
-      extracted.makkahHotel ||
-      "SARI MARMARAH / SARIYA AL TALAIYA / SHAMOOQ AL MAQAM / SIMILAR";
-    const madinahHotelName =
-      extracted.madinahHotel || "RETAJ AL MADINA / SIMILAR";
+    const hotels = [];
+    if (extracted.makkahHotel) {
+      hotels.push({
+        hotelName: extracted.makkahHotel,
+        city: "MAKKAH",
+        beds: bookingRecord.passengers,
+        rooms: 1,
+        roomType: roomLabel,
+        nights: Number(extracted.makkahNights1 || 0),
+        checkIn: extracted.makkahCheckIn1 || "",
+        checkInTime: "16:00",
+        checkOut: extracted.makkahCheckOut1 || "",
+        checkOutTime: "12:00",
+      });
+    }
+    if (extracted.madinahHotel) {
+      hotels.push({
+        hotelName: extracted.madinahHotel,
+        city: "MADINAH",
+        beds: bookingRecord.passengers,
+        rooms: 1,
+        roomType: roomLabel,
+        nights: Number(extracted.madinahNights || 0),
+        checkIn: extracted.madinahCheckIn || "",
+        checkInTime: "16:00",
+        checkOut: extracted.madinahCheckOut || "",
+        checkOutTime: "12:00",
+      });
+    }
+    if (extracted.makkahHotel && Number(extracted.makkahNights2 || 0) > 0) {
+      hotels.push({
+        hotelName: extracted.makkahHotel,
+        city: "MAKKAH",
+        beds: bookingRecord.passengers,
+        rooms: 1,
+        roomType: roomLabel,
+        nights: Number(extracted.makkahNights2),
+        checkIn: extracted.makkahCheckIn2 || "",
+        checkInTime: "16:00",
+        checkOut: extracted.makkahCheckOut2 || "",
+        checkOutTime: "12:00",
+      });
+    }
+
+    const flights = [];
+    if (extracted.depFlight || extracted.depSector || extracted.depPnr) {
+      flights.push({
+        type: "Departure",
+        flight: extracted.depFlight || "",
+        sector: extracted.depSector || "",
+        date: extracted.depDate || bookingRecord.travelMonth || "",
+        depTime: extracted.depTime || "",
+        arrTime: extracted.arrTime || "",
+        pnr: extracted.depPnr || "",
+      });
+    }
+    if (extracted.retFlight || extracted.retSector || extracted.retPnr) {
+      flights.push({
+        type: "Arrival",
+        flight: extracted.retFlight || "",
+        sector: extracted.retSector || "",
+        date: extracted.retDate || "",
+        depTime: extracted.retDepTime || "",
+        arrTime: extracted.retArrTime || "",
+        pnr: extracted.retPnr || extracted.depPnr || "",
+      });
+    }
 
     return {
       passengersList: pilgrims.map((p) => ({
@@ -247,71 +444,9 @@ export default function AdminDashboard({
         gender: p.gender || "MALE",
         type: p.type || "ADT",
       })),
-      hotels: [
-        {
-          hotelName: makkahHotelName,
-          city: "MAKKAH",
-          beds: bookingRecord.passengers,
-          rooms: 1,
-          roomType: roomLabel,
-          nights: extracted.makkahNights1 || 6,
-          checkIn: extracted.makkahCheckIn1 || "07-08-2026",
-          checkInTime: "16:00",
-          checkOut: extracted.makkahCheckOut1 || "13-08-2026",
-          checkOutTime: "12:00",
-        },
-        {
-          hotelName: madinahHotelName,
-          city: "MADINAH",
-          beds: bookingRecord.passengers,
-          rooms: 1,
-          roomType: roomLabel,
-          nights: extracted.madinahNights || 5,
-          checkIn: extracted.madinahCheckIn || "13-08-2026",
-          checkInTime: "16:00",
-          checkOut: extracted.madinahCheckOut || "18-08-2026",
-          checkOutTime: "12:00",
-        },
-        {
-          hotelName: makkahHotelName,
-          city: "MAKKAH",
-          beds: bookingRecord.passengers,
-          rooms: 1,
-          roomType: roomLabel,
-          nights: extracted.makkahNights2 || 8,
-          checkIn: extracted.makkahCheckIn2 || "18-08-2026",
-          checkInTime: "16:00",
-          checkOut: extracted.makkahCheckOut2 || "26-08-2026",
-          checkOutTime: "12:00",
-        },
-      ],
-      flights: [
-        {
-          type: "Departure",
-          flight: extracted.depFlight || extracted.flight || "SV-705",
-          sector: extracted.depSector || extracted.sector || "KHI - JED",
-          date:
-            extracted.depDate ||
-            extracted.date ||
-            bookingRecord.travelMonth ||
-            "2026-08-07",
-          depTime: extracted.depTime || "03:15:00",
-          arrTime: extracted.arrTime || "05:15:00",
-          pnr: extracted.depPnr || extracted.pnr || "7NDUT",
-        },
-        {
-          type: "Arrival",
-          flight: extracted.retFlight || "SV-704",
-          sector: extracted.retSector || "JED - KHI",
-          date: extracted.retDate || "2026-08-26",
-          depTime: extracted.retDepTime || "19:15:00",
-          arrTime: extracted.retArrTime || "01:20:00",
-          pnr: extracted.retPnr || extracted.pnr || "7NDIJT",
-        },
-      ],
-      routePlan:
-        extracted.routePlan ||
-        "KHI - JED - MAKKAH - MADINAH - MAKKAH - JED - KHI",
+      hotels,
+      flights,
+      routePlan: extracted.routePlan || "",
       visaNumber: extracted.visaNumber || "",
       makkahContact: "Irfan / Arsalan",
       makkahPhone: "+966538656549",
@@ -433,6 +568,7 @@ export default function AdminDashboard({
 
   // Open Admin Workflow & Document Upload / Extraction Modal
   const openWorkflowModal = (booking) => {
+    setWorkflowError("");
     let parsedWorkflow = {};
     let parsedPilgrims = [];
 
@@ -471,134 +607,132 @@ export default function AdminDashboard({
       visaStatus: parsedWorkflow.visaStatus || "Pending Visa Processing",
       uploadedDocuments: docs,
       extractedDetails: {
-        depFlight: existingExtracted.depFlight || "SV-705",
-        depSector: existingExtracted.depSector || "KHI - JED",
-        depDate:
-          existingExtracted.depDate || booking.travelMonth || "2026-08-07",
-        depPnr: existingExtracted.depPnr || "7NDUT",
-        retFlight: existingExtracted.retFlight || "SV-704",
-        retSector: existingExtracted.retSector || "JED - KHI",
-        retDate: existingExtracted.retDate || "2026-08-26",
-        retPnr: existingExtracted.retPnr || "7NDIJT",
-        makkahHotel:
-          existingExtracted.makkahHotel ||
-          "SARI MARMARAH / SARIYA AL TALAIYA / SHAMOOQ AL MAQAM / SIMILAR",
-        madinahHotel:
-          existingExtracted.madinahHotel || "RETAJ AL MADINA / SIMILAR",
-        makkahNights1: existingExtracted.makkahNights1 || 6,
-        madinahNights: existingExtracted.madinahNights || 5,
-        makkahNights2: existingExtracted.makkahNights2 || 8,
-        routePlan:
-          existingExtracted.routePlan ||
-          "KHI - JED - MAKKAH - MADINAH - MAKKAH - JED - KHI",
+        depFlight: existingExtracted.depFlight || "",
+        depSector: existingExtracted.depSector || "",
+        depDate: existingExtracted.depDate || "",
+        depTime: existingExtracted.depTime || "",
+        arrTime: existingExtracted.arrTime || "",
+        depPnr: existingExtracted.depPnr || "",
+        retFlight: existingExtracted.retFlight || "",
+        retSector: existingExtracted.retSector || "",
+        retDate: existingExtracted.retDate || "",
+        retDepTime: existingExtracted.retDepTime || "",
+        retArrTime: existingExtracted.retArrTime || "",
+        retPnr: existingExtracted.retPnr || "",
+        makkahHotel: existingExtracted.makkahHotel || "",
+        madinahHotel: existingExtracted.madinahHotel || "",
+        makkahNights1: existingExtracted.makkahNights1 || "",
+        makkahCheckIn1: existingExtracted.makkahCheckIn1 || "",
+        makkahCheckOut1: existingExtracted.makkahCheckOut1 || "",
+        madinahNights: existingExtracted.madinahNights || "",
+        madinahCheckIn: existingExtracted.madinahCheckIn || "",
+        madinahCheckOut: existingExtracted.madinahCheckOut || "",
+        makkahNights2: existingExtracted.makkahNights2 || "",
+        makkahCheckIn2: existingExtracted.makkahCheckIn2 || "",
+        makkahCheckOut2: existingExtracted.makkahCheckOut2 || "",
+        routePlan: existingExtracted.routePlan || "",
         visaNumber: existingExtracted.visaNumber || "",
       },
     });
   };
 
-  // Upload Ticket / Hotel / Transport / Visa & Auto-Extract Details
-  const handleServiceDocumentUpload = (docKey, docType, e) => {
+  // Upload Ticket / Hotel / Transport / Visa & Run Real PDF/Image OCR Extraction
+  const handleServiceDocumentUpload = async (docKey, docType, e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const dataUrlReader = new FileReader();
-    dataUrlReader.onload = (event) => {
-      const dataUrl = event.target.result;
+    setWorkflowError("");
+    setExtractingDoc(docType);
 
-      const textReader = new FileReader();
-      textReader.onload = (txtEvent) => {
-        const rawText = txtEvent.target?.result || "";
-        const autoExtracted = extractDataFromUploadedDocument(
-          docType,
-          file.name,
-          rawText,
-        );
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
 
-        setWorkflowForm((prev) => {
-          const nextDocs = {
-            ...prev.uploadedDocuments,
-            [docKey]: {
-              title: file.name,
-              dataUrl,
-              uploadedAt: new Date().toISOString().split("T")[0],
-            },
-          };
+      const rawText = await readTextFromFile(file);
+      const autoExtracted = parseStructuredDocumentData(
+        docType,
+        file.name,
+        rawText,
+      );
 
-          const nextExtracted = {
-            ...prev.extractedDetails,
-            ...(autoExtracted.flight
-              ? { depFlight: autoExtracted.flight }
-              : {}),
-            ...(autoExtracted.sector
-              ? { depSector: autoExtracted.sector }
-              : {}),
-            ...(autoExtracted.date ? { depDate: autoExtracted.date } : {}),
-            ...(autoExtracted.pnr
-              ? { depPnr: autoExtracted.pnr, retPnr: autoExtracted.pnr }
-              : {}),
-            ...(autoExtracted.makkahHotel
-              ? { makkahHotel: autoExtracted.makkahHotel }
-              : {}),
-            ...(autoExtracted.madinahHotel
-              ? { madinahHotel: autoExtracted.madinahHotel }
-              : {}),
-            ...(autoExtracted.routePlan
-              ? { routePlan: autoExtracted.routePlan }
-              : {}),
-            ...(autoExtracted.visaNumber
-              ? { visaNumber: autoExtracted.visaNumber }
-              : {}),
-          };
+      setWorkflowForm((prev) => {
+        const nextDocs = {
+          ...prev.uploadedDocuments,
+          [docKey]: {
+            title: file.name,
+            dataUrl,
+            uploadedAt: new Date().toISOString().split("T")[0],
+          },
+        };
 
-          return {
-            ...prev,
-            flightStatus:
-              docType === "ticket" ? "Ticket Uploaded" : prev.flightStatus,
-            hotelStatus:
-              docType === "hotel" ? "Hotel Voucher Uploaded" : prev.hotelStatus,
-            transportStatus:
-              docType === "transport"
-                ? "Transport Voucher Uploaded"
-                : prev.transportStatus,
-            visaStatus: docType === "visa" ? "Visa Uploaded" : prev.visaStatus,
-            uploadedDocuments: nextDocs,
-            extractedDetails: nextExtracted,
-          };
-        });
-      };
+        const nextExtracted = {
+          ...prev.extractedDetails,
+          ...Object.fromEntries(
+            Object.entries(autoExtracted).filter(
+              ([, v]) => v !== undefined && v !== null && v !== "",
+            ),
+          ),
+        };
 
-      textReader.readAsText(file);
-    };
-    dataUrlReader.readAsDataURL(file);
+        return {
+          ...prev,
+          flightStatus:
+            docType === "ticket" ? "Ticket Uploaded" : prev.flightStatus,
+          hotelStatus:
+            docType === "hotel" ? "Hotel Voucher Uploaded" : prev.hotelStatus,
+          transportStatus:
+            docType === "transport"
+              ? "Transport Voucher Uploaded"
+              : prev.transportStatus,
+          visaStatus: docType === "visa" ? "Visa Uploaded" : prev.visaStatus,
+          uploadedDocuments: nextDocs,
+          extractedDetails: nextExtracted,
+        };
+      });
+    } finally {
+      setExtractingDoc("");
+    }
   };
 
   const handleSaveWorkflow = async (e) => {
     e.preventDefault();
+    setWorkflowError("");
 
-    // Unlock QR E-Voucher ONLY when Admin uploads Visa document
-    const hasVisaUploaded = Boolean(workflowForm.uploadedDocuments?.visaDoc);
+    const docs = workflowForm.uploadedDocuments || {};
+    const allFourDone = areAllFourDocsUploaded(docs);
 
-    let nextStatus = "In Progress";
-    if (hasVisaUploaded) {
-      nextStatus = "Visa Uploaded";
-    } else if (
-      workflowForm.uploadedDocuments?.ticketDoc ||
-      workflowForm.uploadedDocuments?.hotelDoc ||
-      workflowForm.uploadedDocuments?.transportDoc
-    ) {
-      nextStatus = "Documents In Progress";
-    }
+    // If Admin attempts to unlock/generate voucher without all 4 documents, save progress but keep QR locked
+    let nextStatus = "Documents In Progress";
+    let nextVoucherJson = "";
 
-    // Build / update QR E-Voucher from extracted document details once Visa is uploaded
-    let nextVoucherJson = workflowBooking.voucherJson || "";
-    if (hasVisaUploaded) {
+    if (allFourDone) {
+      const ext = workflowForm.extractedDetails || {};
+      if (!ext.depFlight && !ext.depPnr && !ext.makkahHotel && !ext.routePlan) {
+        setWorkflowError(
+          "Documents uploaded, lekin file scan se details extract nahi ho sakin. Please neeche Flight/Hotel/Route fields fill ya verify karein taake QR Voucher generate ho sake.",
+        );
+        return;
+      }
+
+      nextStatus = "Completed & QR Ready";
       nextVoucherJson = JSON.stringify(
         buildVoucherFromExtractedData(
           workflowBooking,
           workflowBooking.parsedPilgrims,
-          workflowForm.extractedDetails,
+          ext,
         ),
       );
+    } else if (
+      !docs.ticketDoc &&
+      !docs.hotelDoc &&
+      !docs.transportDoc &&
+      !docs.visaDoc
+    ) {
+      nextStatus = workflowBooking.status || "Request Submitted";
     }
 
     await onUpdateBookingWorkflow(workflowBooking.bookingId, {
@@ -686,8 +820,9 @@ export default function AdminDashboard({
               Customer Applications & Bookings ({bookings.length})
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Upload approved Ticket, Hotel, Transport & Visa documents. Once
-              Visa is uploaded, details auto-extract and QR E-Voucher unlocks.
+              QR E-Voucher unlocks ONLY after all 4 documents (Flight Ticket,
+              Hotel Voucher, Transport Voucher & Visa) are uploaded and
+              extracted.
             </p>
           </div>
           <button
@@ -712,7 +847,7 @@ export default function AdminDashboard({
                 <th className="py-3 pr-4">Booking ID</th>
                 <th className="py-3 pr-4">Pilgrim</th>
                 <th className="py-3 pr-4">Package & Date</th>
-                <th className="py-3 pr-4">Current Stage</th>
+                <th className="py-3 pr-4">Docs Progress</th>
                 <th className="py-3 pr-4 text-right">
                   Documents & Post-Visa QR Voucher
                 </th>
@@ -726,9 +861,15 @@ export default function AdminDashboard({
                 } catch {
                   parsedWf = {};
                 }
-                const isVisaUploaded = Boolean(
-                  parsedWf.uploadedDocuments?.visaDoc,
-                );
+                const docs = parsedWf.uploadedDocuments || {};
+                const uploadedCount = [
+                  docs.ticketDoc,
+                  docs.hotelDoc,
+                  docs.transportDoc,
+                  docs.visaDoc,
+                ].filter(Boolean).length;
+                const isVoucherUnlocked =
+                  areAllFourDocsUploaded(docs) && Boolean(b.voucherJson);
 
                 return (
                   <tr key={b.bookingId}>
@@ -753,12 +894,14 @@ export default function AdminDashboard({
                     <td className="py-3.5 pr-4">
                       <span
                         className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold ${
-                          isVisaUploaded
+                          isVoucherUnlocked
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-amber-100 text-amber-800"
                         }`}
                       >
-                        {isVisaUploaded ? "Visa Uploaded" : b.status}
+                        {isVoucherUnlocked
+                          ? "4/4 Docs • QR Ready"
+                          : `${uploadedCount}/4 Docs Uploaded`}
                       </span>
                     </td>
                     <td className="py-3.5 pr-4 text-right">
@@ -768,10 +911,10 @@ export default function AdminDashboard({
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition"
                         >
                           <ClipboardCheck className="w-3.5 h-3.5" /> Upload Docs
-                          & Extract
+                          ({uploadedCount}/4)
                         </button>
 
-                        {isVisaUploaded ? (
+                        {isVoucherUnlocked ? (
                           <>
                             <button
                               onClick={() => openVoucherEditor(b)}
@@ -788,7 +931,7 @@ export default function AdminDashboard({
                           </>
                         ) : (
                           <span className="text-[11px] text-slate-400 italic">
-                            QR locks until Visa uploaded
+                            Needs all 4 docs for QR
                           </span>
                         )}
 
@@ -1096,7 +1239,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* Admin Document Upload, Auto-Extraction & QR Unlock Modal */}
+      {/* Admin Document Upload, Real OCR Extraction & 4-Doc QR Unlock Modal */}
       {workflowBooking && workflowForm && (
         <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
@@ -1106,7 +1249,7 @@ export default function AdminDashboard({
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <div>
                 <span className="text-xs font-bold uppercase text-[#0D6E6E]">
-                  Document Upload & Voucher Extractor • #
+                  4-Document Upload & Real OCR Extractor • #
                   {workflowBooking.bookingId}
                 </span>
                 <h3 className="text-xl font-extrabold text-slate-900">
@@ -1122,6 +1265,13 @@ export default function AdminDashboard({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {workflowError && (
+              <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{workflowError}</span>
+              </div>
+            )}
 
             {/* Customer Submitted Passports */}
             {workflowBooking.parsedPilgrims?.length > 0 && (
@@ -1165,15 +1315,22 @@ export default function AdminDashboard({
               </div>
             )}
 
-            {/* Step 1-4: Upload Approved Ticket, Hotel, Transport & Visa Documents */}
+            {/* Step 1-4: Upload ALL 4 Approved Documents */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-extrabold text-slate-900">
-                  Upload Approved Travel Documents (Auto-Extracts to QR
-                  E-Voucher)
+                  Upload All 4 Approved Documents (Mandatory for QR E-Voucher)
                 </h4>
-                <span className="text-[11px] font-bold text-emerald-700">
-                  Uploading Visa unlocks QR E-Voucher
+                <span
+                  className={`text-xs font-extrabold px-3 py-1 rounded-full ${
+                    areAllFourDocsUploaded(workflowForm.uploadedDocuments)
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {areAllFourDocsUploaded(workflowForm.uploadedDocuments)
+                    ? "4/4 Uploaded — QR E-Voucher Ready to Generate"
+                    : "Upload all 4 documents to unlock QR E-Voucher"}
                 </span>
               </div>
 
@@ -1183,18 +1340,24 @@ export default function AdminDashboard({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
                       <Plane className="w-4 h-4 text-[#0D6E6E]" /> 1. Flight
-                      Ticket Document
+                      Ticket Document *
                     </span>
                     {workflowForm.uploadedDocuments?.ticketDoc && (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     )}
                   </div>
                   <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-[#0D6E6E] text-xs font-bold text-[#0D6E6E] cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
+                    {extractingDoc === "ticket" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
                     <span>
-                      {workflowForm.uploadedDocuments?.ticketDoc
-                        ? workflowForm.uploadedDocuments.ticketDoc.title
-                        : "Upload Air Ticket"}
+                      {extractingDoc === "ticket"
+                        ? "Scanning Ticket..."
+                        : workflowForm.uploadedDocuments?.ticketDoc
+                          ? workflowForm.uploadedDocuments.ticketDoc.title
+                          : "Upload Air Ticket"}
                     </span>
                     <input
                       type="file"
@@ -1212,18 +1375,24 @@ export default function AdminDashboard({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-[#0D6E6E]" /> 2. Hotel
-                      Booking Voucher
+                      Booking Voucher *
                     </span>
                     {workflowForm.uploadedDocuments?.hotelDoc && (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     )}
                   </div>
                   <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-[#0D6E6E] text-xs font-bold text-[#0D6E6E] cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
+                    {extractingDoc === "hotel" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
                     <span>
-                      {workflowForm.uploadedDocuments?.hotelDoc
-                        ? workflowForm.uploadedDocuments.hotelDoc.title
-                        : "Upload Hotel Voucher"}
+                      {extractingDoc === "hotel"
+                        ? "Scanning Hotel Voucher..."
+                        : workflowForm.uploadedDocuments?.hotelDoc
+                          ? workflowForm.uploadedDocuments.hotelDoc.title
+                          : "Upload Hotel Voucher"}
                     </span>
                     <input
                       type="file"
@@ -1241,18 +1410,24 @@ export default function AdminDashboard({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
                       <Bus className="w-4 h-4 text-[#0D6E6E]" /> 3.
-                      Transportation Voucher
+                      Transportation Voucher *
                     </span>
                     {workflowForm.uploadedDocuments?.transportDoc && (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     )}
                   </div>
                   <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-[#0D6E6E] text-xs font-bold text-[#0D6E6E] cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
+                    {extractingDoc === "transport" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
                     <span>
-                      {workflowForm.uploadedDocuments?.transportDoc
-                        ? workflowForm.uploadedDocuments.transportDoc.title
-                        : "Upload Transport Voucher"}
+                      {extractingDoc === "transport"
+                        ? "Scanning Transport..."
+                        : workflowForm.uploadedDocuments?.transportDoc
+                          ? workflowForm.uploadedDocuments.transportDoc.title
+                          : "Upload Transport Voucher"}
                     </span>
                     <input
                       type="file"
@@ -1269,23 +1444,29 @@ export default function AdminDashboard({
                   </label>
                 </div>
 
-                {/* 4. Saudi Visa Upload (Triggers QR E-Voucher Unlock) */}
-                <div className="p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-50/70 space-y-2">
+                {/* 4. Saudi Visa Upload */}
+                <div className="p-4 rounded-2xl border border-slate-200 bg-[#F4F7F8] space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-emerald-950 flex items-center gap-1.5">
-                      <FileCheck2 className="w-4 h-4 text-emerald-700" /> 4.
+                    <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                      <FileCheck2 className="w-4 h-4 text-[#0D6E6E]" /> 4.
                       Approved Saudi Visa *
                     </span>
                     {workflowForm.uploadedDocuments?.visaDoc && (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     )}
                   </div>
-                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-[#0D6E6E] text-xs font-bold text-[#0D6E6E] cursor-pointer">
+                    {extractingDoc === "visa" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
                     <span>
-                      {workflowForm.uploadedDocuments?.visaDoc
-                        ? workflowForm.uploadedDocuments.visaDoc.title
-                        : "Upload Visa Copy (Unlocks QR)"}
+                      {extractingDoc === "visa"
+                        ? "Scanning Visa..."
+                        : workflowForm.uploadedDocuments?.visaDoc
+                          ? workflowForm.uploadedDocuments.visaDoc.title
+                          : "Upload Saudi Visa Copy"}
                     </span>
                     <input
                       type="file"
@@ -1305,7 +1486,8 @@ export default function AdminDashboard({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#0D6E6E]" />
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D6E6E]">
-                  Extracted Details for QR E-Voucher (Verify or Refine)
+                  Extracted Details From Uploaded Files (Verify / Complete If
+                  Scan Was Blurry)
                 </h4>
               </div>
 
@@ -1316,6 +1498,7 @@ export default function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g. SV-705"
                     value={workflowForm.extractedDetails.depFlight}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1335,6 +1518,7 @@ export default function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g. KHI - JED"
                     value={workflowForm.extractedDetails.depSector}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1350,10 +1534,11 @@ export default function AdminDashboard({
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Flight Date
+                    Departure Date
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g. 2026-08-07"
                     value={workflowForm.extractedDetails.depDate}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1373,6 +1558,7 @@ export default function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g. 7NDUT"
                     value={workflowForm.extractedDetails.depPnr}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1387,12 +1573,94 @@ export default function AdminDashboard({
                   />
                 </div>
 
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Return Flight
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. SV-704"
+                    value={workflowForm.extractedDetails.retFlight}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          retFlight: e.target.value.toUpperCase(),
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Return Sector
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. JED - KHI"
+                    value={workflowForm.extractedDetails.retSector}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          retSector: e.target.value.toUpperCase(),
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Return Date
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 2026-08-26"
+                    value={workflowForm.extractedDetails.retDate}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          retDate: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Visa Number
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Extracted Visa No"
+                    value={workflowForm.extractedDetails.visaNumber}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          visaNumber: e.target.value.toUpperCase(),
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono font-bold"
+                  />
+                </div>
+
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
                     Makkah Hotel Name
                   </label>
                   <input
                     type="text"
+                    placeholder="Extracted Makkah Hotel"
                     value={workflowForm.extractedDetails.makkahHotel}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1413,6 +1681,7 @@ export default function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    placeholder="Extracted Madinah Hotel"
                     value={workflowForm.extractedDetails.madinahHotel}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1433,6 +1702,7 @@ export default function AdminDashboard({
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g. KHI - JED - MAKKAH - MADINAH - MAKKAH - JED - KHI"
                     value={workflowForm.extractedDetails.routePlan}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1459,9 +1729,13 @@ export default function AdminDashboard({
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold shadow-sm"
+                disabled={Boolean(extractingDoc)}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] disabled:bg-slate-300 text-white text-xs font-bold shadow-sm"
               >
-                <Save className="w-4 h-4" /> Save Documents & Generate Voucher
+                <Save className="w-4 h-4" />
+                {areAllFourDocsUploaded(workflowForm.uploadedDocuments)
+                  ? "Save & Generate QR E-Voucher"
+                  : "Save Uploaded Progress"}
               </button>
             </div>
           </form>
@@ -1685,7 +1959,7 @@ export default function AdminDashboard({
         </div>
       )}
 
-      {/* Voucher Details Editor Modal (Post Visa Upload) */}
+      {/* Voucher Details Editor Modal (Post 4-Docs Upload) */}
       {editingBooking && voucherForm && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
@@ -1695,7 +1969,7 @@ export default function AdminDashboard({
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <div>
                 <span className="text-xs font-bold text-[#0D6E6E]">
-                  Post-Visa E-Voucher Editor
+                  E-Voucher Editor
                 </span>
                 <h3 className="text-xl font-extrabold text-slate-900">
                   Edit Voucher #{editingBooking.bookingId} (
@@ -1808,9 +2082,37 @@ export default function AdminDashboard({
 
             {/* Hotels */}
             <div className="space-y-3">
-              <h4 className="text-sm font-extrabold text-slate-800">
-                2. Makkah & Madinah Hotels
-              </h4>
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-extrabold text-slate-800">
+                  2. Makkah & Madinah Hotels
+                </h4>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVoucherForm({
+                      ...voucherForm,
+                      hotels: [
+                        ...voucherForm.hotels,
+                        {
+                          hotelName: "",
+                          city: "MAKKAH",
+                          beds: editingBooking.passengers,
+                          rooms: 1,
+                          roomType: editingBooking.roomType.toUpperCase(),
+                          nights: 5,
+                          checkIn: "",
+                          checkInTime: "16:00",
+                          checkOut: "",
+                          checkOutTime: "12:00",
+                        },
+                      ],
+                    })
+                  }
+                  className="text-xs font-bold text-[#0D6E6E] hover:underline"
+                >
+                  + Add Hotel Stay
+                </button>
+              </div>
               {voucherForm.hotels.map((h, idx) => (
                 <div
                   key={idx}
@@ -1855,14 +2157,39 @@ export default function AdminDashboard({
 
             {/* Flights */}
             <div className="space-y-3">
-              <h4 className="text-sm font-extrabold text-slate-800">
-                3. Flight & PNR Details
-              </h4>
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-extrabold text-slate-800">
+                  3. Flight & PNR Details
+                </h4>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVoucherForm({
+                      ...voucherForm,
+                      flights: [
+                        ...voucherForm.flights,
+                        {
+                          type: "Departure",
+                          flight: "",
+                          sector: "",
+                          date: "",
+                          depTime: "",
+                          arrTime: "",
+                          pnr: "",
+                        },
+                      ],
+                    })
+                  }
+                  className="text-xs font-bold text-[#0D6E6E] hover:underline"
+                >
+                  + Add Flight
+                </button>
+              </div>
               {voucherForm.flights.map((f, idx) => (
                 <div key={idx} className="grid grid-cols-4 gap-2">
                   <input
                     type="text"
-                    placeholder="Flight (SV-705)"
+                    placeholder="Flight"
                     value={f.flight}
                     onChange={(e) => {
                       const updated = [...voucherForm.flights];
@@ -1873,7 +2200,7 @@ export default function AdminDashboard({
                   />
                   <input
                     type="text"
-                    placeholder="Sector (KHI - JED)"
+                    placeholder="Sector"
                     value={f.sector}
                     onChange={(e) => {
                       const updated = [...voucherForm.flights];
