@@ -91,7 +91,13 @@ export default function TrackPage({ bookings }) {
               }
 
               const docsObj = workflow.uploadedDocuments || {};
-              const isVisaUploaded = Boolean(docsObj.visaDoc);
+              const areAllFourUploaded = Boolean(
+                docsObj.ticketDoc &&
+                docsObj.hotelDoc &&
+                docsObj.transportDoc &&
+                docsObj.visaDoc &&
+                item.voucherJson,
+              );
 
               const availableDocs = [
                 docsObj.visaDoc && {
@@ -128,17 +134,17 @@ export default function TrackPage({ bookings }) {
                     </div>
                     <span
                       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold ${
-                        isVisaUploaded
+                        areAllFourUploaded
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {isVisaUploaded ? (
+                      {areAllFourUploaded ? (
                         <FileCheck2 className="w-3.5 h-3.5" />
                       ) : (
                         <Clock className="w-3.5 h-3.5" />
                       )}
-                      {isVisaUploaded ? "Visa Uploaded" : item.status}
+                      {areAllFourUploaded ? "QR E-Voucher Ready" : item.status}
                     </span>
                   </div>
 
@@ -206,57 +212,54 @@ export default function TrackPage({ bookings }) {
                         Saudi Visa
                       </p>
                       <p className="font-extrabold text-slate-900 mt-1">
-                        {isVisaUploaded
-                          ? "Visa Uploaded ✓"
+                        {docsObj.visaDoc
+                          ? "Uploaded ✓"
                           : workflow.visaStatus || "In Progress"}
                       </p>
                     </div>
                   </div>
 
-                  {/* Post-Visa Documents & QR E-Voucher (Unlocks ONLY when Visa is uploaded) */}
-                  {isVisaUploaded ? (
-                    <div className="pt-4 border-t border-slate-100 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-xs font-bold text-emerald-800">
-                          Alhamdulillah! Your Visa has been uploaded. Your QR
-                          E-Voucher & travel documents are ready below.
-                        </p>
-                        <Link
-                          to={`/voucher/${item.bookingId}`}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold shadow-2xs transition shrink-0"
-                        >
-                          <QrCode className="w-4 h-4" /> View Official QR
-                          Voucher
-                        </Link>
+                  {/* Download any uploaded docs + QR E-Voucher ONLY when ALL 4 docs are uploaded */}
+                  {availableDocs.length > 0 && (
+                    <div className="bg-[#EDF5F5] p-4 rounded-2xl space-y-2">
+                      <p className="text-xs font-extrabold text-[#0D6E6E]">
+                        Approved Documents Available ({availableDocs.length}/4):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {availableDocs.map((doc, idx) => (
+                          <a
+                            key={idx}
+                            href={doc.dataUrl}
+                            download={doc.title}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 hover:border-[#0D6E6E]"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[#0D6E6E]" />
+                            {doc.label} ({doc.title})
+                          </a>
+                        ))}
                       </div>
+                    </div>
+                  )}
 
-                      {availableDocs.length > 0 && (
-                        <div className="bg-[#EDF5F5] p-4 rounded-2xl space-y-2">
-                          <p className="text-xs font-extrabold text-[#0D6E6E]">
-                            Download Approved Documents (Visa, Ticket, Hotel &
-                            Transport):
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {availableDocs.map((doc, idx) => (
-                              <a
-                                key={idx}
-                                href={doc.dataUrl}
-                                download={doc.title}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 hover:border-[#0D6E6E]"
-                              >
-                                <Download className="w-3.5 h-3.5 text-[#0D6E6E]" />
-                                {doc.label} ({doc.title})
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                  {areAllFourUploaded ? (
+                    <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs font-bold text-emerald-800">
+                        Alhamdulillah! All 4 travel documents (Ticket, Hotel,
+                        Transport & Visa) are verified. Your Official QR
+                        E-Voucher is ready.
+                      </p>
+                      <Link
+                        to={`/voucher/${item.bookingId}`}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] text-white text-xs font-bold shadow-2xs transition shrink-0"
+                      >
+                        <QrCode className="w-4 h-4" /> View Official QR Voucher
+                      </Link>
                     </div>
                   ) : (
                     <p className="text-xs text-slate-500 pt-2 border-t border-slate-100">
-                      Your QR E-Voucher and final travel documents will unlock
-                      automatically here as soon as Admin uploads your approved
-                      Saudi Visa.
+                      Your QR E-Voucher will unlock automatically here once all
+                      4 documents (Flight Ticket, Hotel Voucher, Transport
+                      Voucher, and Saudi Visa) are uploaded by Admin.
                     </p>
                   )}
                 </div>
