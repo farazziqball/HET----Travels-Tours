@@ -30,7 +30,6 @@ import {
 async function readTextFromFile(file) {
   if (!file) return "";
 
-  // 1. Plain text or JSON
   if (
     file.type === "application/json" ||
     file.type === "text/plain" ||
@@ -40,7 +39,6 @@ async function readTextFromFile(file) {
     return await file.text();
   }
 
-  // 2. PDF text stream extraction (extracts text objects inside PDF without external build dependencies)
   if (
     file.type === "application/pdf" ||
     file.name.toLowerCase().endsWith(".pdf")
@@ -50,7 +48,6 @@ async function readTextFromFile(file) {
       const decoder = new TextDecoder("latin1");
       const rawPdf = decoder.decode(buffer);
 
-      // Extract parenthesized PDF text literals (Tj / TJ operators) and readable ASCII runs
       const literalMatches = [...rawPdf.matchAll(/\(([^()\\]{2,120})\)/g)].map(
         (m) => m[1],
       );
@@ -63,7 +60,6 @@ async function readTextFromFile(file) {
     }
   }
 
-  // 3. Image OCR (JPG / PNG / WEBP) via dynamic Tesseract.js CDN if available
   if (file.type.startsWith("image/")) {
     try {
       if (!window.Tesseract) {
@@ -89,61 +85,69 @@ async function readTextFromFile(file) {
 }
 
 /**
- * Extracts real Flight, Hotel, Transport & Visa fields from uploaded document content & filename
+ * Validates that the uploaded file actually contains genuine travel document data
+ * and extracts structured fields. Rejects random images, diagrams, or unrelated files.
  */
-function parseStructuredDocumentData(docType, fileName, extractedText) {
-  const result = {};
+function validateAndExtractDocument(docType, fileName, extractedText) {
   const text = (extractedText || "").trim();
 
-  // If valid JSON voucher data was uploaded
+  // Support structured JSON voucher files
   try {
     const parsedJson = JSON.parse(text);
     if (parsedJson && typeof parsedJson === "object") {
-      return parsedJson;
+      return { valid: true, data: parsedJson };
     }
   } catch {
-    // Proceed with pattern extraction
+    // Continue with OCR/PDF text verification
   }
 
-  const combined = `${fileName || ""}\n${text}`;
+  const combined = `${text}`;
+  const result = {};
 
   if (docType === "ticket") {
-    // Airline flight code e.g. SV 705, PK-731, PA 470, XY 315, ER 801
+    const hasAirlineKeywords =
+      /\b(PNR|E-?TICKET|FLIGHT|AIRLINE|PASSENGER|ITINERARY|DEPARTURE|ARRIVAL|SECTOR|SAUDIA|PIA|AIRSIAL|SERENE|FLYNAS|FLYADEAL)\b/i.test(
+        combined,
+      );
     const flights = [
       ...combined.matchAll(
         /\b(SV|PK|PA|ER|PF|XY|F3|GF|EK|QR|EY|FZ|G9)[-\s]?(\d{3,4})\b/gi,
       ),
     ];
-    if (flights[0]) {
-      result.depFlight = `${flights[0][1].toUpperCase()}-${flights[0][2]}`;
-    }
-    if (flights[1]) {
-      result.retFlight = `${flights[1][1].toUpperCase()}-${flights[1][2]}`;
-    }
-
-    // Airport sectors e.g. KHI - JED, JED - KHI
     const sectors = [
       ...combined.matchAll(
         /\b(KHI|ISB|LHE|PEW|MUX|SKT|UET|JED|MED|RUH|DMM)\s*(?:[-–/→]|TO)\s*(KHI|ISB|LHE|PEW|MUX|SKT|UET|JED|MED|RUH|DMM)\b/gi,
       ),
     ];
-    if (sectors[0]) {
-      result.depSector = `${sectors[0][1].toUpperCase()} - ${sectors[0][2].toUpperCase()}`;
-    }
-    if (sectors[1]) {
-      result.retSector = `${sectors[1][1].toUpperCase()} - ${sectors[1][2].toUpperCase()}`;
-    }
-
-    // PNR / Booking Reference (5-7 alphanumeric code)
     const pnrMatch = combined.match(
       /(?:PNR|BOOKING\s*REF(?:ERENCE)?|RECORD\s*LOCATOR|RESERVATION\s*CODE)[:\s#-]*([A-Z0-9]{5,7})\b/i,
     );
+
+    if (
+      !hasAirlineKeywords &&
+      flights.length === 0 &&
+      sectors.length === 0 &&
+      !pnrMatch
+    ) {
+      return {
+        valid: false,
+        error: `Invalid Flight Ticket ("${fileName}"). No flight number, airport sector, PNR, or airline ticket text was detected.`,
+      };
+    }
+
+    if (flights[0])
+      result.depFlight = `${flights[0][1].toUpperCase()}-${flights[0][2]}`;
+    if (flights[1])
+      result.retFlight = `${flights[1][1].toUpperCase()}-${flights[1][2]}`;
+    if (sectors[0])
+      result.depSector = `${sectors[0][1].toUpperCase()} - ${sectors[0][2].toUpperCase()}`;
+    if (sectors[1])
+      result.retSector = `${sectors[1][1].toUpperCase()} - ${sectors[1][2].toUpperCase()}`;
     if (pnrMatch) {
       result.depPnr = pnrMatch[1].toUpperCase();
       result.retPnr = pnrMatch[1].toUpperCase();
     }
 
-    // Flight Dates
     const dates = [
       ...combined.matchAll(
         /\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4}|\d{1,2}\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s+\d{4})\b/gi,
@@ -152,7 +156,6 @@ function parseStructuredDocumentData(docType, fileName, extractedText) {
     if (dates[0]) result.depDate = dates[0][1].toUpperCase();
     if (dates[1]) result.retDate = dates[1][1].toUpperCase();
 
-    // Departure / Arrival Times
     const times = [
       ...combined.matchAll(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/g),
     ];
@@ -160,9 +163,23 @@ function parseStructuredDocumentData(docType, fileName, extractedText) {
     if (times[1]) result.arrTime = times[1][0];
     if (times[2]) result.retDepTime = times[2][0];
     if (times[3]) result.retArrTime = times[3][0];
+
+    return { valid: true, data: result };
   }
 
   if (docType === "hotel") {
+    const hasHotelKeywords =
+      /\b(HOTEL|ACCOMMODATION|CHECK[-\s]?IN|CHECK[-\s]?OUT|MAKKAH|MADINAH|MADINA|NIGHTS|ROOM|RESERVATION|VOUCHER|BRN)\b/i.test(
+        combined,
+      );
+
+    if (!hasHotelKeywords) {
+      return {
+        valid: false,
+        error: `Invalid Hotel Voucher ("${fileName}"). No hotel name, Makkah/Madinah stay, check-in, or accommodation details were detected.`,
+      };
+    }
+
     const makkahMatch = combined.match(
       /(?:MAKKAH\s*HOTEL|HOTEL\s*(?:IN\s*)?MAKKAH|MAKKAH)[:\s-]+([A-Z0-9\s&/.-]{3,65}?)(?:\r|\n|,|MADINAH|CHECK|$)/i,
     );
@@ -182,23 +199,28 @@ function parseStructuredDocumentData(docType, fileName, extractedText) {
     if (nightsMatches[1]) result.madinahNights = Number(nightsMatches[1][1]);
     if (nightsMatches[2]) result.makkahNights2 = Number(nightsMatches[2][1]);
 
-    const checkDates = [
-      ...combined.matchAll(/\b(\d{2}[-/]\d{2}[-/]\d{4}|\d{4}-\d{2}-\d{2})\b/g),
-    ];
-    if (checkDates[0]) result.makkahCheckIn1 = checkDates[0][1];
-    if (checkDates[1]) result.makkahCheckOut1 = checkDates[1][1];
-    if (checkDates[2]) result.madinahCheckIn = checkDates[2][1];
-    if (checkDates[3]) result.madinahCheckOut = checkDates[3][1];
+    return { valid: true, data: result };
   }
 
   if (docType === "transport") {
+    const hasTransportKeywords =
+      /\b(TRANSPORT|TRANSPORTATION|TRANSFER|ROUTE|BUS|GMC|HIACE|CAR|AIRPORT|JEDDAH|MAKKAH|MADINAH|MADINA|ZIYARAT|SAPTCO|HAFIL)\b/i.test(
+        combined,
+      );
+
+    if (!hasTransportKeywords) {
+      return {
+        valid: false,
+        error: `Invalid Transportation Voucher ("${fileName}"). No transport route, transfer, or Saudi city movement details were detected.`,
+      };
+    }
+
     const routeMatch = combined.match(
       /(?:ROUTE\s*PLAN|ROUTE|ITINERARY)[:\s-]+([A-Z\s\-–→>]{6,80}?)(?:\r|\n|$)/i,
     );
     if (routeMatch && routeMatch[1].trim().length >= 6) {
       result.routePlan = routeMatch[1].trim().toUpperCase();
     } else {
-      // Detect city sequence mentioned in transport document
       const cities = [
         ...combined.matchAll(
           /\b(KHI|ISB|LHE|PEW|JED|JEDDAH|MAKKAH|MADINAH|MADINA)\b/gi,
@@ -209,18 +231,59 @@ function parseStructuredDocumentData(docType, fileName, extractedText) {
         result.routePlan = deduped.join(" - ");
       }
     }
+
+    return { valid: true, data: result };
   }
 
   if (docType === "visa") {
+    const hasVisaKeywords =
+      /\b(VISA|UMRAH|HAJJ|MOFA|PASSPORT|KINGDOM\s*OF\s*SAUDI\s*ARABIA|MINISTRY\s*OF\s*FOREIGN\s*AFFAIRS|BORDER\s*NUMBER|ENTRY\s*PERMIT|NUSUK)\b/i.test(
+        combined,
+      );
+
+    if (!hasVisaKeywords) {
+      return {
+        valid: false,
+        error: `Invalid Saudi Visa Document ("${fileName}"). No Visa number, MOFA record, passport, or Saudi Umrah Visa text was detected.`,
+      };
+    }
+
     const visaMatch = combined.match(
       /(?:VISA\s*(?:NO|NUMBER)|E-?VISA|MOFA\s*NO)[:\s#-]*([A-Z0-9]{8,15})\b/i,
     );
     if (visaMatch) {
       result.visaNumber = visaMatch[1].toUpperCase();
     }
+
+    return { valid: true, data: result };
   }
 
-  return result;
+  return { valid: false, error: "Unsupported document type." };
+}
+
+/**
+ * Validates that date string is a valid future/today date (not in the past)
+ */
+function parseAndValidateFutureDate(dateStr) {
+  if (!dateStr || !dateStr.trim()) return null;
+  const parsed = new Date(dateStr.trim());
+  if (Number.isNaN(parsed.getTime())) {
+    return {
+      valid: false,
+      error: `Invalid date format: "${dateStr}". Use YYYY-MM-DD (e.g. 2026-12-25).`,
+    };
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  parsed.setHours(0, 0, 0, 0);
+
+  if (parsed < today) {
+    return {
+      valid: false,
+      error: `Past date "${dateStr}" is not allowed. Please enter today's date or an upcoming future date.`,
+    };
+  }
+  return { valid: true, date: parsed };
 }
 
 export default function AdminDashboard({
@@ -267,7 +330,7 @@ export default function AdminDashboard({
   const [extractingDoc, setExtractingDoc] = useState("");
   const [workflowError, setWorkflowError] = useState("");
 
-  // Voucher Editor Modal State (Unlocked ONLY when all 4 documents are uploaded)
+  // Voucher Editor Modal State
   const [editingBooking, setEditingBooking] = useState(null);
   const [voucherForm, setVoucherForm] = useState(null);
 
@@ -347,9 +410,6 @@ export default function AdminDashboard({
     setManualBooking({ ...manualBooking, pilgrimsList: updated });
   };
 
-  /**
-   * Builds QR E-Voucher strictly from extracted document details & pilgrim records (NO hardcoded fake values)
-   */
   const buildVoucherFromExtractedData = (
     bookingRecord,
     overridePilgrims,
@@ -566,7 +626,6 @@ export default function AdminDashboard({
     });
   };
 
-  // Open Admin Workflow & Document Upload / Extraction Modal
   const openWorkflowModal = (booking) => {
     setWorkflowError("");
     let parsedWorkflow = {};
@@ -636,9 +695,10 @@ export default function AdminDashboard({
     });
   };
 
-  // Upload Ticket / Hotel / Transport / Visa & Run Real PDF/Image OCR Extraction
+  // Upload Ticket / Hotel / Transport / Visa, Verify Genuine Content & Extract Data
   const handleServiceDocumentUpload = async (docKey, docType, e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     setWorkflowError("");
@@ -653,11 +713,18 @@ export default function AdminDashboard({
       });
 
       const rawText = await readTextFromFile(file);
-      const autoExtracted = parseStructuredDocumentData(
+      const verification = validateAndExtractDocument(
         docType,
         file.name,
         rawText,
       );
+
+      if (!verification.valid) {
+        setWorkflowError(verification.error);
+        return;
+      }
+
+      const autoExtracted = verification.data || {};
 
       setWorkflowForm((prev) => {
         const nextDocs = {
@@ -705,17 +772,52 @@ export default function AdminDashboard({
     const docs = workflowForm.uploadedDocuments || {};
     const allFourDone = areAllFourDocsUploaded(docs);
 
-    // If Admin attempts to unlock/generate voucher without all 4 documents, save progress but keep QR locked
     let nextStatus = "Documents In Progress";
     let nextVoucherJson = "";
 
     if (allFourDone) {
       const ext = workflowForm.extractedDetails || {};
-      if (!ext.depFlight && !ext.depPnr && !ext.makkahHotel && !ext.routePlan) {
+
+      // Validate mandatory extracted fields before generating QR Voucher
+      if (
+        !ext.depFlight?.trim() ||
+        !ext.depSector?.trim() ||
+        !ext.depDate?.trim() ||
+        !ext.depPnr?.trim() ||
+        !ext.makkahHotel?.trim() ||
+        !ext.madinahHotel?.trim() ||
+        !ext.routePlan?.trim()
+      ) {
         setWorkflowError(
-          "Documents uploaded, lekin file scan se details extract nahi ho sakin. Please neeche Flight/Hotel/Route fields fill ya verify karein taake QR Voucher generate ho sake.",
+          "All 4 documents are uploaded, but required Flight, Hotel, or Route fields are incomplete. Please verify all extracted fields below before generating the QR E-Voucher.",
         );
         return;
+      }
+
+      // Validate Departure Date is not in the past
+      const depCheck = parseAndValidateFutureDate(ext.depDate);
+      if (depCheck && !depCheck.valid) {
+        setWorkflowError(`Departure Date Error: ${depCheck.error}`);
+        return;
+      }
+
+      // Validate Return Date is not in the past and is after Departure Date
+      if (ext.retDate?.trim()) {
+        const retCheck = parseAndValidateFutureDate(ext.retDate);
+        if (retCheck && !retCheck.valid) {
+          setWorkflowError(`Return Date Error: ${retCheck.error}`);
+          return;
+        }
+        if (
+          depCheck?.date &&
+          retCheck?.date &&
+          retCheck.date <= depCheck.date
+        ) {
+          setWorkflowError(
+            "Invalid Return Date: Return date must be after the Departure date.",
+          );
+          return;
+        }
       }
 
       nextStatus = "Completed & QR Ready";
@@ -792,6 +894,7 @@ export default function AdminDashboard({
   };
 
   const hasImage = Boolean(newPkg.imageUrl);
+  const todayIso = new Date().toISOString().split("T")[0];
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-12 space-y-10">
@@ -820,8 +923,8 @@ export default function AdminDashboard({
               Customer Applications & Bookings ({bookings.length})
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              QR E-Voucher unlocks ONLY after all 4 documents (Flight Ticket,
-              Hotel Voucher, Transport Voucher & Visa) are uploaded and
+              QR E-Voucher unlocks ONLY after all 4 verified documents (Flight
+              Ticket, Hotel Voucher, Transport Voucher & Visa) are uploaded and
               extracted.
             </p>
           </div>
@@ -1034,7 +1137,7 @@ export default function AdminDashboard({
             <input
               type="text"
               required
-              placeholder="e.g. 10 Jan 2026, 25 Jan 2026, 15 Feb 2026"
+              placeholder="e.g. 25 Dec 2026, 10 Jan 2027, 15 Feb 2027"
               value={newPkg.availableDates}
               onChange={(e) =>
                 setNewPkg({ ...newPkg, availableDates: e.target.value })
@@ -1239,7 +1342,7 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* Admin Document Upload, Real OCR Extraction & 4-Doc QR Unlock Modal */}
+      {/* Admin Document Upload, Real OCR Verification & 4-Doc QR Unlock Modal */}
       {workflowBooking && workflowForm && (
         <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
@@ -1249,7 +1352,7 @@ export default function AdminDashboard({
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <div>
                 <span className="text-xs font-bold uppercase text-[#0D6E6E]">
-                  4-Document Upload & Real OCR Extractor • #
+                  4-Document Verification & OCR Extractor • #
                   {workflowBooking.bookingId}
                 </span>
                 <h3 className="text-xl font-extrabold text-slate-900">
@@ -1319,7 +1422,8 @@ export default function AdminDashboard({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-extrabold text-slate-900">
-                  Upload All 4 Approved Documents (Mandatory for QR E-Voucher)
+                  Upload All 4 Verified Travel Documents (Mandatory for QR
+                  E-Voucher)
                 </h4>
                 <span
                   className={`text-xs font-extrabold px-3 py-1 rounded-full ${
@@ -1329,8 +1433,8 @@ export default function AdminDashboard({
                   }`}
                 >
                   {areAllFourDocsUploaded(workflowForm.uploadedDocuments)
-                    ? "4/4 Uploaded — QR E-Voucher Ready to Generate"
-                    : "Upload all 4 documents to unlock QR E-Voucher"}
+                    ? "4/4 Verified — Ready to Generate QR E-Voucher"
+                    : "Upload all 4 genuine documents to unlock QR E-Voucher"}
                 </span>
               </div>
 
@@ -1354,7 +1458,7 @@ export default function AdminDashboard({
                     )}
                     <span>
                       {extractingDoc === "ticket"
-                        ? "Scanning Ticket..."
+                        ? "Verifying Flight Ticket..."
                         : workflowForm.uploadedDocuments?.ticketDoc
                           ? workflowForm.uploadedDocuments.ticketDoc.title
                           : "Upload Air Ticket"}
@@ -1389,7 +1493,7 @@ export default function AdminDashboard({
                     )}
                     <span>
                       {extractingDoc === "hotel"
-                        ? "Scanning Hotel Voucher..."
+                        ? "Verifying Hotel Voucher..."
                         : workflowForm.uploadedDocuments?.hotelDoc
                           ? workflowForm.uploadedDocuments.hotelDoc.title
                           : "Upload Hotel Voucher"}
@@ -1424,7 +1528,7 @@ export default function AdminDashboard({
                     )}
                     <span>
                       {extractingDoc === "transport"
-                        ? "Scanning Transport..."
+                        ? "Verifying Transport Voucher..."
                         : workflowForm.uploadedDocuments?.transportDoc
                           ? workflowForm.uploadedDocuments.transportDoc.title
                           : "Upload Transport Voucher"}
@@ -1463,7 +1567,7 @@ export default function AdminDashboard({
                     )}
                     <span>
                       {extractingDoc === "visa"
-                        ? "Scanning Visa..."
+                        ? "Verifying Saudi Visa..."
                         : workflowForm.uploadedDocuments?.visaDoc
                           ? workflowForm.uploadedDocuments.visaDoc.title
                           : "Upload Saudi Visa Copy"}
@@ -1486,8 +1590,7 @@ export default function AdminDashboard({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#0D6E6E]" />
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D6E6E]">
-                  Extracted Details From Uploaded Files (Verify / Complete If
-                  Scan Was Blurry)
+                  Extracted Details From Verified Documents (Future Dates Only)
                 </h4>
               </div>
 
@@ -1537,8 +1640,8 @@ export default function AdminDashboard({
                     Departure Date
                   </label>
                   <input
-                    type="text"
-                    placeholder="e.g. 2026-08-07"
+                    type="date"
+                    min={todayIso}
                     value={workflowForm.extractedDetails.depDate}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1618,8 +1721,8 @@ export default function AdminDashboard({
                     Return Date
                   </label>
                   <input
-                    type="text"
-                    placeholder="e.g. 2026-08-26"
+                    type="date"
+                    min={workflowForm.extractedDetails.depDate || todayIso}
                     value={workflowForm.extractedDetails.retDate}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1854,7 +1957,7 @@ export default function AdminDashboard({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. 10 Jan 2026"
+                  placeholder="e.g. 25 Dec 2026"
                   value={manualBooking.travelMonth}
                   onChange={(e) =>
                     setManualBooking({
@@ -1959,7 +2062,7 @@ export default function AdminDashboard({
         </div>
       )}
 
-      {/* Voucher Details Editor Modal (Post 4-Docs Upload) */}
+      {/* Voucher Details Editor Modal */}
       {editingBooking && voucherForm && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
