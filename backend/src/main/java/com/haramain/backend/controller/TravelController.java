@@ -83,7 +83,6 @@ public class TravelController {
             return ResponseEntity.badRequest().body("Package selection is required.");
         }
 
-        // Find matching package and deduct seats
         Optional<TravelPackage> matchedPkgOpt = Optional.empty();
         if (booking.getPackageId() != null && !booking.getPackageId().isEmpty()) {
             matchedPkgOpt = packageRepository.findById(booking.getPackageId());
