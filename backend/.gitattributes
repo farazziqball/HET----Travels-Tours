@@ -1,2 +1,3 @@
+# Ensure Linux (LF) line endings for mvnw and Windows (CRLF) for .cmd scripts
 /mvnw text eol=lf
 *.cmd text eol=crlf
