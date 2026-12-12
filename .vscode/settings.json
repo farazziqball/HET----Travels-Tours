@@ -1,3 +1,4 @@
+// Auto Git Commit & Push on Every File Save (Emeraldwalk Run on Save)
 {
   "emeraldwalk.runonsave": {
     "commands": [
