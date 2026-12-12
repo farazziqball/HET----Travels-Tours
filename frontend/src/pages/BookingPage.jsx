@@ -12,9 +12,10 @@ import {
   Bus,
   FileCheck2,
   CheckSquare,
+  ShieldCheck,
 } from "lucide-react";
 
-const TRANSPORT_LEGS = [
+const MANDATORY_TRANSPORT_ROUTES = [
   "Jeddah Airport to Makkah",
   "Makkah to Madinah",
   "Madinah to Makkah",
@@ -29,7 +30,7 @@ export default function BookingPage({ packages, onAddBooking }) {
   const [packageTitle, setPackageTitle] = useState("");
   const [phone, setPhone] = useState("");
   const [roomType, setRoomType] = useState("Sharing");
-  const [travelMonth, setTravelMonth] = useState("January 2026");
+  const [selectedDepartureDate, setSelectedDepartureDate] = useState("");
   const [passengersCount, setPassengersCount] = useState(1);
 
   const [pilgrimsList, setPilgrimsList] = useState([
@@ -44,29 +45,42 @@ export default function BookingPage({ packages, onAddBooking }) {
     },
   ]);
 
-  // Customer Step 6, 7, 8, 9 Service Applications
-  const [services, setServices] = useState({
-    applyFlight: true,
-    applyHotel: true,
-    applyTransport: true,
-    transportLegs: [...TRANSPORT_LEGS],
-    applyVisa: true,
-  });
-
   const [formError, setFormError] = useState("");
   const [submittedBooking, setSubmittedBooking] = useState(null);
 
-  const activePackageTitle =
+  const activePackage =
     packages.length === 0
-      ? ""
-      : packages.some((p) => p.title === packageTitle)
-        ? packageTitle
-        : packages.some((p) => p.title === queryPkg)
-          ? queryPkg
-          : packages[0].title;
+      ? null
+      : packages.find((p) => p.title === packageTitle) ||
+        packages.find((p) => p.title === queryPkg) ||
+        packages[0];
+
+  const activePackageTitle = activePackage ? activePackage.title : "";
+
+  const remainingSeats =
+    activePackage &&
+    activePackage.totalSeats != null &&
+    activePackage.totalSeats > 0
+      ? Math.max(0, activePackage.totalSeats - (activePackage.bookedSeats || 0))
+      : 50;
+
+  const packageDatesList = activePackage?.availableDates
+    ? activePackage.availableDates
+        .split(",")
+        .map((d) => d.trim())
+        .filter(Boolean)
+    : [];
+
+  const activeDateValue =
+    packageDatesList.length > 0
+      ? packageDatesList.includes(selectedDepartureDate)
+        ? selectedDepartureDate
+        : packageDatesList[0]
+      : selectedDepartureDate;
 
   const handlePassengersChange = (val) => {
-    const count = Math.max(1, Math.min(20, Number(val) || 1));
+    const maxAllowed = Math.max(1, remainingSeats);
+    const count = Math.max(1, Math.min(maxAllowed, Number(val) || 1));
     setPassengersCount(count);
     setPilgrimsList((prev) => {
       const copy = [...prev];
@@ -87,6 +101,19 @@ export default function BookingPage({ packages, onAddBooking }) {
       }
       return copy;
     });
+  };
+
+  const handlePackageSelection = (newTitle) => {
+    setPackageTitle(newTitle);
+    setSelectedDepartureDate("");
+    const nextPkg = packages.find((p) => p.title === newTitle);
+    const nextRemaining =
+      nextPkg && nextPkg.totalSeats != null && nextPkg.totalSeats > 0
+        ? Math.max(0, nextPkg.totalSeats - (nextPkg.bookedSeats || 0))
+        : 50;
+    if (passengersCount > nextRemaining && nextRemaining > 0) {
+      handlePassengersChange(nextRemaining);
+    }
   };
 
   const handlePilgrimChange = (idx, field, value) => {
@@ -135,25 +162,23 @@ export default function BookingPage({ packages, onAddBooking }) {
     reader.readAsDataURL(file);
   };
 
-  const toggleTransportLeg = (leg) => {
-    setServices((prev) => {
-      const exists = prev.transportLegs.includes(leg);
-      const nextLegs = exists
-        ? prev.transportLegs.filter((item) => item !== leg)
-        : [...prev.transportLegs, leg];
-      return {
-        ...prev,
-        applyTransport: nextLegs.length > 0,
-        transportLegs: nextLegs,
-      };
-    });
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     setFormError("");
 
-    if (packages.length === 0 || !activePackageTitle.trim()) {
+    if (!activePackage || !activePackageTitle.trim()) {
+      return;
+    }
+
+    if (passengersCount > remainingSeats) {
+      setFormError(
+        `Only ${remainingSeats} seat(s) left in this package. Please reduce the number of pilgrims.`,
+      );
+      return;
+    }
+
+    if (!activeDateValue || !activeDateValue.trim()) {
+      setFormError("Please select your suitable departure date.");
       return;
     }
 
@@ -171,21 +196,26 @@ export default function BookingPage({ packages, onAddBooking }) {
     const bookingId = `HT-2026-${randomNum}`;
     const today = new Date().toISOString().split("T")[0];
 
+    const mandatoryServices = {
+      applyFlight: true,
+      applyHotel: true,
+      applyTransport: true,
+      transportLegs: [...MANDATORY_TRANSPORT_ROUTES],
+      applyVisa: true,
+    };
+
     const initialWorkflow = {
-      flightStatus: services.applyFlight
-        ? "Requested by Customer"
-        : "Not Requested",
-      hotelStatus: services.applyHotel
-        ? "Requested by Customer"
-        : "Not Requested",
-      transportStatus: services.applyTransport
-        ? "Requested by Customer"
-        : "Not Requested",
-      visaStatus: services.applyVisa
-        ? "Requested by Customer"
-        : "Not Requested",
-      adminRemarks: "",
-      postVisaDocuments: [],
+      flightStatus: "Pending Agency Booking",
+      hotelStatus: "Pending Agency Booking",
+      transportStatus: "Pending Agency Booking",
+      visaStatus: "Pending Visa Processing",
+      uploadedDocuments: {
+        ticketDoc: null,
+        hotelDoc: null,
+        transportDoc: null,
+        visaDoc: null,
+      },
+      extractedDetails: {},
     };
 
     const newRecord = {
@@ -193,14 +223,15 @@ export default function BookingPage({ packages, onAddBooking }) {
       fullName: leadPilgrim.name.trim(),
       phone: phone.trim(),
       cnic: leadPilgrim.cnic.trim() || leadPilgrim.passport.trim(),
+      packageId: activePackage.id,
       packageTitle: activePackageTitle,
       roomType,
       passengers: passengersCount,
-      travelMonth,
+      travelMonth: activeDateValue.trim(),
       status: "Request Submitted",
       createdAt: today,
       pilgrimsJson: JSON.stringify(pilgrimsList),
-      serviceSelectionsJson: JSON.stringify(services),
+      serviceSelectionsJson: JSON.stringify(mandatoryServices),
       workflowJson: JSON.stringify(initialWorkflow),
       voucherJson: "",
     };
@@ -217,11 +248,11 @@ export default function BookingPage({ packages, onAddBooking }) {
             <CheckCircle2 className="w-9 h-9" />
           </div>
           <h2 className="text-2xl font-extrabold text-slate-900">
-            Complete Application Submitted to Admin!
+            Seat Reserved & Application Submitted to Admin!
           </h2>
           <p className="urdu-sticker-sm text-base" dir="rtl" lang="ur">
-            آپ کی مکمل درخواست، پاسپورٹ دستاویزات اور سروسز کی تفصیلات موصول ہو
-            گئی ہیں۔
+            آپ کی نشستیں محفوظ کر لی گئی ہیں اور مکمل درخواست ایڈمن کو موصول ہو
+            گئی ہے۔
           </p>
 
           <div className="bg-[#F4F7F8] rounded-2xl p-5 border border-slate-200 text-left space-y-2.5 text-sm">
@@ -245,16 +276,9 @@ export default function BookingPage({ packages, onAddBooking }) {
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Applied Services:</span>
-              <span className="font-bold text-slate-800 text-right">
-                {[
-                  services.applyFlight && "Flight Tickets",
-                  services.applyHotel && "Hotel Bookings",
-                  services.applyTransport && "Transportation",
-                  services.applyVisa && "Saudi Visa",
-                ]
-                  .filter(Boolean)
-                  .join(" • ")}
+              <span className="text-slate-500">Departure Date:</span>
+              <span className="font-bold text-slate-900">
+                {submittedBooking.travelMonth}
               </span>
             </div>
             <div className="flex justify-between">
@@ -266,9 +290,10 @@ export default function BookingPage({ packages, onAddBooking }) {
           </div>
 
           <p className="text-xs text-slate-500">
-            Admin will now process your Flight Tickets, Hotel Bookings,
-            Transportation, and Visa. Once your Visa arrives, your QR E-Voucher
-            and documents will be available in Track Status.
+            Admin will now process your Air Tickets, Hotels, Transportation, and
+            Saudi Visa. As soon as your Visa document is uploaded, your QR
+            E-Voucher and all documents will automatically unlock in Track
+            Status.
           </p>
 
           <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -282,7 +307,7 @@ export default function BookingPage({ packages, onAddBooking }) {
               onClick={() => setSubmittedBooking(null)}
               className="px-6 py-3 rounded-full bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition"
             >
-              Submit Another Application
+              Submit Another Booking
             </button>
           </div>
         </div>
@@ -296,18 +321,17 @@ export default function BookingPage({ packages, onAddBooking }) {
     <div className="max-w-5xl mx-auto px-6 py-12 space-y-8">
       <div className="space-y-2">
         <span className="text-xs font-bold uppercase tracking-widest text-[#0D6E6E]">
-          Step-by-Step Pilgrim Application •{" "}
+          Seat-Limited Online Reservation •{" "}
           <span dir="rtl" lang="ur" className="urdu-sticker-sm text-xs">
-            آن لائن درخواست فارم
+            آن لائن بکنگ فارم
           </span>
         </span>
         <h2 className="text-3xl font-extrabold text-slate-900">
-          Package Booking & Service Application
+          Book Package & Submit Pilgrim Passports
         </h2>
         <p className="text-sm text-slate-600">
-          Complete your package selection, enter details and upload passports
-          for all pilgrims, and select your Flight, Hotel, Transportation & Visa
-          applications.
+          Select your package, choose your suitable departure date, enter
+          details and upload passports for all pilgrims.
         </p>
       </div>
 
@@ -315,10 +339,10 @@ export default function BookingPage({ packages, onAddBooking }) {
         <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
           <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold">No Active Packages Available Right Now</p>
+            <p className="font-bold">No Seats Available Right Now</p>
             <p className="mt-0.5">
-              Online booking is paused until active packages are published.
-              Please call 0322-2201098 / 0300-2414379 for assistance.
+              All published packages have reached their seat capacity. Please
+              call 0322-2201098 / 0300-2414379 for upcoming group departures.
             </p>
           </div>
         </div>
@@ -332,15 +356,23 @@ export default function BookingPage({ packages, onAddBooking }) {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-8">
-        {/* Step 2 & 3: Package & Pilgrims Count */}
+        {/* Step 1: Package, Seat Availability, Departure Date & Pilgrims Count */}
         <div className="bg-white rounded-4xl p-7 border border-slate-200 shadow-2xs space-y-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <span className="w-7 h-7 rounded-full bg-[#0D6E6E] text-white text-xs font-extrabold flex items-center justify-center">
-              1
-            </span>
-            <h3 className="text-lg font-extrabold text-slate-900">
-              Select Package & Number of Pilgrims
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-[#0D6E6E] text-white text-xs font-extrabold flex items-center justify-center">
+                1
+              </span>
+              <h3 className="text-lg font-extrabold text-slate-900">
+                Select Package, Departure Date & Pilgrims
+              </h3>
+            </div>
+            {activePackage?.totalSeats > 0 && (
+              <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">
+                {remainingSeats} Seats Available out of{" "}
+                {activePackage.totalSeats}
+              </span>
+            )}
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -352,17 +384,23 @@ export default function BookingPage({ packages, onAddBooking }) {
                 required
                 disabled={!hasPackages}
                 value={activePackageTitle}
-                onChange={(e) => setPackageTitle(e.target.value)}
+                onChange={(e) => handlePackageSelection(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#0D6E6E]"
               >
                 {!hasPackages ? (
                   <option value="">No packages available</option>
                 ) : (
-                  packages.map((p) => (
-                    <option key={p.id} value={p.title}>
-                      {p.title} ({p.category})
-                    </option>
-                  ))
+                  packages.map((p) => {
+                    const left =
+                      p.totalSeats > 0
+                        ? ` — ${Math.max(0, p.totalSeats - (p.bookedSeats || 0))} Seats Left`
+                        : "";
+                    return (
+                      <option key={p.id} value={p.title}>
+                        {p.title} ({p.category}){left}
+                      </option>
+                    );
+                  })
                 )}
               </select>
             </div>
@@ -375,7 +413,7 @@ export default function BookingPage({ packages, onAddBooking }) {
               <input
                 type="number"
                 min={1}
-                max={20}
+                max={Math.max(1, remainingSeats)}
                 required
                 disabled={!hasPackages}
                 value={passengersCount}
@@ -404,6 +442,37 @@ export default function BookingPage({ packages, onAddBooking }) {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <Calendar className="w-3.5 h-3.5 inline mr-1" /> Select Suitable
+                Departure Date *
+              </label>
+              {packageDatesList.length > 0 ? (
+                <select
+                  required
+                  disabled={!hasPackages}
+                  value={activeDateValue}
+                  onChange={(e) => setSelectedDepartureDate(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm bg-white font-semibold focus:outline-none focus:border-[#0D6E6E]"
+                >
+                  {packageDatesList.map((dt, i) => (
+                    <option key={i} value={dt}>
+                      {dt}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="date"
+                  required
+                  disabled={!hasPackages}
+                  value={selectedDepartureDate}
+                  onChange={(e) => setSelectedDepartureDate(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0D6E6E]"
+                />
+              )}
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 <Phone className="w-3.5 h-3.5 inline mr-1" /> Lead Mobile /
                 WhatsApp Number *
               </label>
@@ -417,25 +486,10 @@ export default function BookingPage({ packages, onAddBooking }) {
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0D6E6E]"
               />
             </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                <Calendar className="w-3.5 h-3.5 inline mr-1" /> Preferred
-                Travel Month / Date *
-              </label>
-              <input
-                type="text"
-                required
-                disabled={!hasPackages}
-                value={travelMonth}
-                onChange={(e) => setTravelMonth(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0D6E6E]"
-              />
-            </div>
           </div>
         </div>
 
-        {/* Step 4 & 5: Details & Passport Upload for EVERY Pilgrim */}
+        {/* Step 2: Details & Passport Upload for EVERY Pilgrim */}
         <div className="bg-white rounded-4xl p-7 border border-slate-200 shadow-2xs space-y-5">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2.5">
@@ -560,133 +614,91 @@ export default function BookingPage({ packages, onAddBooking }) {
           </div>
         </div>
 
-        {/* Step 6, 7, 8, 9: Apply for Flight, Hotel, Transportation & Visa */}
+        {/* Step 3: Mandatory Complete Agency Services Included (Read-Only Guarantee) */}
         <div className="bg-white rounded-4xl p-7 border border-slate-200 shadow-2xs space-y-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <span className="w-7 h-7 rounded-full bg-[#0D6E6E] text-white text-xs font-extrabold flex items-center justify-center">
-              3
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-[#0D6E6E] text-white text-xs font-extrabold flex items-center justify-center">
+                3
+              </span>
+              <h3 className="text-lg font-extrabold text-slate-900">
+                Complete Travel Services Provided by Haramain-e-Tayyaba
+              </h3>
+            </div>
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EDF5F5] text-[#0D6E6E] text-xs font-extrabold">
+              <ShieldCheck className="w-3.5 h-3.5" /> 100% Included in Package
             </span>
-            <h3 className="text-lg font-extrabold text-slate-900">
-              Apply for Travel Services (Tickets, Hotels, Transport & Visa)
-            </h3>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-4">
-            {/* Step 6: Flight Tickets */}
-            <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 bg-[#F4F7F8]/70 cursor-pointer hover:border-[#0D6E6E]">
-              <input
-                type="checkbox"
-                checked={services.applyFlight}
-                onChange={(e) =>
-                  setServices({ ...services, applyFlight: e.target.checked })
-                }
-                className="mt-1 accent-[#0D6E6E] w-4 h-4"
-              />
-              <div className="space-y-1">
-                <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <Plane className="w-4 h-4 text-[#0D6E6E]" /> Apply for Flight
-                  Tickets
-                </p>
-                <p className="text-xs text-slate-600">
-                  Direct / Return airline seat reservation for all{" "}
-                  {passengersCount} pilgrim(s).
-                </p>
-              </div>
-            </label>
-
-            {/* Step 7: Hotel Bookings */}
-            <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 bg-[#F4F7F8]/70 cursor-pointer hover:border-[#0D6E6E]">
-              <input
-                type="checkbox"
-                checked={services.applyHotel}
-                onChange={(e) =>
-                  setServices({ ...services, applyHotel: e.target.checked })
-                }
-                className="mt-1 accent-[#0D6E6E] w-4 h-4"
-              />
-              <div className="space-y-1">
-                <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-[#0D6E6E]" /> Apply for
-                  Hotel Bookings
-                </p>
-                <p className="text-xs text-slate-600">
-                  Makkah & Madinah hotel rooms ({roomType}) near Haram.
-                </p>
-              </div>
-            </label>
-
-            {/* Step 9: Visa Application */}
-            <label className="md:col-span-2 flex items-start gap-3 p-4 rounded-2xl border border-slate-200 bg-[#F4F7F8]/70 cursor-pointer hover:border-[#0D6E6E]">
-              <input
-                type="checkbox"
-                checked={services.applyVisa}
-                onChange={(e) =>
-                  setServices({ ...services, applyVisa: e.target.checked })
-                }
-                className="mt-1 accent-[#0D6E6E] w-4 h-4"
-              />
-              <div className="space-y-1">
-                <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <FileCheck2 className="w-4 h-4 text-[#0D6E6E]" /> Apply for
-                  Saudi Visa
-                </p>
-                <p className="text-xs text-slate-600">
-                  Official Umrah / Hajj Visa processing using uploaded
-                  passports. Upon Visa Arrival, QR E-Voucher & documents will be
-                  issued.
-                </p>
-              </div>
-            </label>
-          </div>
-
-          {/* Step 8: Transportation Bookings */}
-          <div className="p-5 rounded-3xl border border-slate-200 bg-[#F4F7F8]/70 space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Bus className="w-4 h-4 text-[#0D6E6E]" /> Apply for
-                Transportation Bookings
+          <div className="grid md:grid-cols-3 gap-4">
+            <div className="p-4 rounded-2xl border border-[#0D6E6E]/25 bg-[#F4F7F8] space-y-1.5">
+              <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Plane className="w-4 h-4 text-[#0D6E6E]" /> Flight Tickets
               </p>
-              <span className="text-xs font-semibold text-[#0D6E6E]">
-                {services.transportLegs.length} of {TRANSPORT_LEGS.length}{" "}
-                Routes Selected
+              <p className="text-xs text-slate-600">
+                Return airline tickets arranged by our agency for all{" "}
+                {passengersCount} pilgrim(s).
+              </p>
+              <span className="inline-block text-[11px] font-bold text-[#0D6E6E]">
+                ✓ Included
               </span>
             </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {TRANSPORT_LEGS.map((leg) => {
-                const checked = services.transportLegs.includes(leg);
-                return (
-                  <label
-                    key={leg}
-                    className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
-                      checked
-                        ? "bg-white border-[#0D6E6E] text-[#0D6E6E] shadow-2xs"
-                        : "bg-white/60 border-slate-200 text-slate-600"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleTransportLeg(leg)}
-                      className="accent-[#0D6E6E]"
-                    />
-                    <span>{leg}</span>
-                  </label>
-                );
-              })}
+            <div className="p-4 rounded-2xl border border-[#0D6E6E]/25 bg-[#F4F7F8] space-y-1.5">
+              <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Building2 className="w-4 h-4 text-[#0D6E6E]" /> Hotel Bookings
+              </p>
+              <p className="text-xs text-slate-600">
+                Makkah & Madinah hotel accommodation ({roomType}) arranged by
+                our agency.
+              </p>
+              <span className="inline-block text-[11px] font-bold text-[#0D6E6E]">
+                ✓ Included
+              </span>
+            </div>
+
+            <div className="p-4 rounded-2xl border border-[#0D6E6E]/25 bg-[#F4F7F8] space-y-1.5">
+              <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <FileCheck2 className="w-4 h-4 text-[#0D6E6E]" /> Saudi Visa
+              </p>
+              <p className="text-xs text-slate-600">
+                Official Umrah / Hajj Visa processing & QR E-Voucher upon Visa
+                upload.
+              </p>
+              <span className="inline-block text-[11px] font-bold text-[#0D6E6E]">
+                ✓ Included
+              </span>
+            </div>
+          </div>
+
+          <div className="p-5 rounded-3xl border border-[#0D6E6E]/25 bg-[#EDF5F5]/60 space-y-3">
+            <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <Bus className="w-4 h-4 text-[#0D6E6E]" /> Complete Saudi
+              Transportation Included:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {MANDATORY_TRANSPORT_ROUTES.map((route) => (
+                <span
+                  key={route}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 shadow-2xs"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#0D6E6E]" />
+                  {route}
+                </span>
+              ))}
             </div>
           </div>
         </div>
 
         <button
           type="submit"
-          disabled={!hasPackages || !activePackageTitle}
+          disabled={!hasPackages || !activePackageTitle || remainingSeats <= 0}
           className="w-full py-4 rounded-full bg-[#0D6E6E] hover:bg-[#0A5757] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-md transition inline-flex items-center justify-center gap-2"
         >
           <CheckSquare className="w-4 h-4" />
-          <span>Submit Complete Application to Admin •</span>
+          <span>Confirm Seat & Submit Application •</span>
           <span dir="rtl" lang="ur" className="urdu-sticker-sm text-sm">
-            درخواست جمع کروائیں
+            بکنگ مکمل کریں
           </span>
         </button>
       </form>
