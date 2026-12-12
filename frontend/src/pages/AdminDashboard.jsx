@@ -24,6 +24,9 @@ import {
   Loader2,
 } from "lucide-react";
 
+const PAK_AIRPORTS = ["KHI", "ISB", "LHE", "PEW", "MUX", "SKT", "UET"];
+const KSA_AIRPORTS = ["JED", "MED", "RUH", "DMM"];
+
 /**
  * Reads text from PDF binary streams, plain text/JSON files, or runs browser OCR on images
  */
@@ -85,13 +88,23 @@ async function readTextFromFile(file) {
 }
 
 /**
- * Validates that the uploaded file actually contains genuine travel document data
- * and extracts structured fields. Rejects random images, diagrams, or unrelated files.
+ * Ensures extracted hotel/text names contain real alphabetic words (rejects numeric noise like "0 10")
+ */
+function sanitizeExtractedLabel(raw) {
+  if (!raw) return "";
+  const cleaned = raw.replace(/\s+/g, " ").trim().toUpperCase();
+  const lettersOnly = cleaned.replace(/[^A-Z]/g, "");
+  if (lettersOnly.length < 4) return "";
+  return cleaned;
+}
+
+/**
+ * Validates that the uploaded file contains genuine travel document data
+ * and extracts structured fields.
  */
 function validateAndExtractDocument(docType, fileName, extractedText) {
   const text = (extractedText || "").trim();
 
-  // Support structured JSON voucher files
   try {
     const parsedJson = JSON.parse(text);
     if (parsedJson && typeof parsedJson === "object") {
@@ -135,26 +148,50 @@ function validateAndExtractDocument(docType, fileName, extractedText) {
       };
     }
 
+    // Separate outbound (PAK -> KSA) and return (KSA -> PAK) sectors accurately
+    let outboundSector = null;
+    let inboundSector = null;
+    for (const s of sectors) {
+      const from = s[1].toUpperCase();
+      const to = s[2].toUpperCase();
+      if (
+        PAK_AIRPORTS.includes(from) &&
+        KSA_AIRPORTS.includes(to) &&
+        !outboundSector
+      ) {
+        outboundSector = `${from} - ${to}`;
+      } else if (
+        KSA_AIRPORTS.includes(from) &&
+        PAK_AIRPORTS.includes(to) &&
+        !inboundSector
+      ) {
+        inboundSector = `${from} - ${to}`;
+      }
+    }
+
+    if (outboundSector) result.depSector = outboundSector;
+    else if (sectors[0])
+      result.depSector = `${sectors[0][1].toUpperCase()} - ${sectors[0][2].toUpperCase()}`;
+
+    if (inboundSector) result.retSector = inboundSector;
+    else if (sectors[1])
+      result.retSector = `${sectors[1][1].toUpperCase()} - ${sectors[1][2].toUpperCase()}`;
+
     if (flights[0])
       result.depFlight = `${flights[0][1].toUpperCase()}-${flights[0][2]}`;
     if (flights[1])
       result.retFlight = `${flights[1][1].toUpperCase()}-${flights[1][2]}`;
-    if (sectors[0])
-      result.depSector = `${sectors[0][1].toUpperCase()} - ${sectors[0][2].toUpperCase()}`;
-    if (sectors[1])
-      result.retSector = `${sectors[1][1].toUpperCase()} - ${sectors[1][2].toUpperCase()}`;
+
     if (pnrMatch) {
       result.depPnr = pnrMatch[1].toUpperCase();
       result.retPnr = pnrMatch[1].toUpperCase();
     }
 
     const dates = [
-      ...combined.matchAll(
-        /\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4}|\d{1,2}\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s+\d{4})\b/gi,
-      ),
+      ...combined.matchAll(/\b(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4})\b/g),
     ];
-    if (dates[0]) result.depDate = dates[0][1].toUpperCase();
-    if (dates[1]) result.retDate = dates[1][1].toUpperCase();
+    if (dates[0]) result.depDate = dates[0][1];
+    if (dates[1]) result.retDate = dates[1][1];
 
     const times = [
       ...combined.matchAll(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/g),
@@ -180,24 +217,55 @@ function validateAndExtractDocument(docType, fileName, extractedText) {
       };
     }
 
-    const makkahMatch = combined.match(
-      /(?:MAKKAH\s*HOTEL|HOTEL\s*(?:IN\s*)?MAKKAH|MAKKAH)[:\s-]+([A-Z0-9\s&/.-]{3,65}?)(?:\r|\n|,|MADINAH|CHECK|$)/i,
-    );
-    const madinahMatch = combined.match(
-      /(?:MADINAH\s*HOTEL|MADINA\s*HOTEL|HOTEL\s*(?:IN\s*)?MADINAH|MADINAH|MADINA)[:\s-]+([A-Z0-9\s&/.-]{3,65}?)(?:\r|\n|,|MAKKAH|CHECK|$)/i,
-    );
+    // Match lines containing HOTEL / TOWER / PALACE / SUITES / MARMARAH / RETAJ / MAWATIN / AJYAD etc.
+    const lines = combined
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
 
-    if (makkahMatch && makkahMatch[1].trim().length >= 3) {
-      result.makkahHotel = makkahMatch[1].trim().toUpperCase();
-    }
-    if (madinahMatch && madinahMatch[1].trim().length >= 3) {
-      result.madinahHotel = madinahMatch[1].trim().toUpperCase();
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const nextLine = lines[i + 1] || "";
+
+      if (/\bMAKKAH\b/i.test(line)) {
+        const candidate =
+          sanitizeExtractedLabel(
+            line
+              .replace(/.*?\bMAKKAH\b[:\s-]*/i, "")
+              .split(/\b(CHECK|NIGHT|ROOM|BED|QTY)\b/i)[0],
+          ) || sanitizeExtractedLabel(nextLine);
+        if (candidate && !result.makkahHotel) {
+          result.makkahHotel = candidate;
+        }
+      }
+
+      if (/\b(MADINAH|MADINA)\b/i.test(line)) {
+        const candidate =
+          sanitizeExtractedLabel(
+            line
+              .replace(/.*?\b(MADINAH|MADINA)\b[:\s-]*/i, "")
+              .split(/\b(CHECK|NIGHT|ROOM|BED|QTY)\b/i)[0],
+          ) || sanitizeExtractedLabel(nextLine);
+        if (candidate && !result.madinahHotel) {
+          result.madinahHotel = candidate;
+        }
+      }
     }
 
-    const nightsMatches = [...combined.matchAll(/(\d{1,2})\s*NIGHTS?/gi)];
+    const nightsMatches = [...combined.matchAll(/\b(\d{1,2})\s*NIGHTS?\b/gi)];
     if (nightsMatches[0]) result.makkahNights1 = Number(nightsMatches[0][1]);
     if (nightsMatches[1]) result.madinahNights = Number(nightsMatches[1][1]);
     if (nightsMatches[2]) result.makkahNights2 = Number(nightsMatches[2][1]);
+
+    const stayDates = [
+      ...combined.matchAll(/\b(\d{2}[-/]\d{2}[-/]\d{4}|\d{4}-\d{2}-\d{2})\b/g),
+    ];
+    if (stayDates[0]) result.makkahCheckIn1 = stayDates[0][1];
+    if (stayDates[1]) result.makkahCheckOut1 = stayDates[1][1];
+    if (stayDates[2]) result.madinahCheckIn = stayDates[2][1];
+    if (stayDates[3]) result.madinahCheckOut = stayDates[3][1];
+    if (stayDates[4]) result.makkahCheckIn2 = stayDates[4][1];
+    if (stayDates[5]) result.makkahCheckOut2 = stayDates[5][1];
 
     return { valid: true, data: result };
   }
@@ -225,7 +293,9 @@ function validateAndExtractDocument(docType, fileName, extractedText) {
         ...combined.matchAll(
           /\b(KHI|ISB|LHE|PEW|JED|JEDDAH|MAKKAH|MADINAH|MADINA)\b/gi,
         ),
-      ].map((m) => m[1].toUpperCase());
+      ].map((m) =>
+        m[1].toUpperCase() === "MADINA" ? "MADINAH" : m[1].toUpperCase(),
+      );
       const deduped = cities.filter((c, i) => i === 0 || c !== cities[i - 1]);
       if (deduped.length >= 2) {
         result.routePlan = deduped.join(" - ");
@@ -261,9 +331,6 @@ function validateAndExtractDocument(docType, fileName, extractedText) {
   return { valid: false, error: "Unsupported document type." };
 }
 
-/**
- * Validates that date string is a valid future/today date (not in the past)
- */
 function parseAndValidateFutureDate(dateStr) {
   if (!dateStr || !dateStr.trim()) return null;
   const parsed = new Date(dateStr.trim());
@@ -313,7 +380,6 @@ export default function AdminDashboard({
     imageUrl: "",
   });
 
-  // Manual Add Booking Modal State
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualBooking, setManualBooking] = useState({
     phone: "",
@@ -324,13 +390,11 @@ export default function AdminDashboard({
     pilgrimsList: [{ name: "", passport: "", gender: "MALE", type: "ADT" }],
   });
 
-  // Admin Workflow & Approved Document Upload Modal
   const [workflowBooking, setWorkflowBooking] = useState(null);
   const [workflowForm, setWorkflowForm] = useState(null);
   const [extractingDoc, setExtractingDoc] = useState("");
   const [workflowError, setWorkflowError] = useState("");
 
-  // Voucher Editor Modal State
   const [editingBooking, setEditingBooking] = useState(null);
   const [voucherForm, setVoucherForm] = useState(null);
 
@@ -350,7 +414,6 @@ export default function AdminDashboard({
       docs?.ticketDoc && docs?.hotelDoc && docs?.transportDoc && docs?.visaDoc,
     );
 
-  // Compress uploaded flyer picture
   const handlePackageImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -437,8 +500,8 @@ export default function AdminDashboard({
         beds: bookingRecord.passengers,
         rooms: 1,
         roomType: roomLabel,
-        nights: Number(extracted.makkahNights1 || 0),
-        checkIn: extracted.makkahCheckIn1 || "",
+        nights: Number(extracted.makkahNights1 || 6),
+        checkIn: extracted.makkahCheckIn1 || extracted.depDate || "",
         checkInTime: "16:00",
         checkOut: extracted.makkahCheckOut1 || "",
         checkOutTime: "12:00",
@@ -451,8 +514,8 @@ export default function AdminDashboard({
         beds: bookingRecord.passengers,
         rooms: 1,
         roomType: roomLabel,
-        nights: Number(extracted.madinahNights || 0),
-        checkIn: extracted.madinahCheckIn || "",
+        nights: Number(extracted.madinahNights || 5),
+        checkIn: extracted.madinahCheckIn || extracted.makkahCheckOut1 || "",
         checkInTime: "16:00",
         checkOut: extracted.madinahCheckOut || "",
         checkOutTime: "12:00",
@@ -466,9 +529,9 @@ export default function AdminDashboard({
         rooms: 1,
         roomType: roomLabel,
         nights: Number(extracted.makkahNights2),
-        checkIn: extracted.makkahCheckIn2 || "",
+        checkIn: extracted.makkahCheckIn2 || extracted.madinahCheckOut || "",
         checkInTime: "16:00",
-        checkOut: extracted.makkahCheckOut2 || "",
+        checkOut: extracted.makkahCheckOut2 || extracted.retDate || "",
         checkOutTime: "12:00",
       });
     }
@@ -480,8 +543,8 @@ export default function AdminDashboard({
         flight: extracted.depFlight || "",
         sector: extracted.depSector || "",
         date: extracted.depDate || bookingRecord.travelMonth || "",
-        depTime: extracted.depTime || "",
-        arrTime: extracted.arrTime || "",
+        depTime: extracted.depTime || "03:15:00",
+        arrTime: extracted.arrTime || "05:15:00",
         pnr: extracted.depPnr || "",
       });
     }
@@ -491,10 +554,26 @@ export default function AdminDashboard({
         flight: extracted.retFlight || "",
         sector: extracted.retSector || "",
         date: extracted.retDate || "",
-        depTime: extracted.retDepTime || "",
-        arrTime: extracted.retArrTime || "",
+        depTime: extracted.retDepTime || "19:15:00",
+        arrTime: extracted.retArrTime || "01:20:00",
         pnr: extracted.retPnr || extracted.depPnr || "",
       });
+    }
+
+    // Complete full round-trip route if only Makkah/Madinah were extracted
+    let finalRoute = (extracted.routePlan || "").trim();
+    if (
+      finalRoute &&
+      !finalRoute.includes("KHI") &&
+      !finalRoute.includes("ISB") &&
+      !finalRoute.includes("LHE")
+    ) {
+      const origin = (extracted.depSector || "KHI - JED").split("-")[0].trim();
+      const entry =
+        (extracted.depSector || "KHI - JED").split("-")[1]?.trim() || "JED";
+      const exit =
+        (extracted.retSector || "JED - KHI").split("-")[0]?.trim() || "JED";
+      finalRoute = `${origin} - ${entry} - ${finalRoute} - ${exit} - ${origin}`;
     }
 
     return {
@@ -506,7 +585,7 @@ export default function AdminDashboard({
       })),
       hotels,
       flights,
-      routePlan: extracted.routePlan || "",
+      routePlan: finalRoute,
       visaNumber: extracted.visaNumber || "",
       makkahContact: "Irfan / Arsalan",
       makkahPhone: "+966538656549",
@@ -669,24 +748,24 @@ export default function AdminDashboard({
         depFlight: existingExtracted.depFlight || "",
         depSector: existingExtracted.depSector || "",
         depDate: existingExtracted.depDate || "",
-        depTime: existingExtracted.depTime || "",
-        arrTime: existingExtracted.arrTime || "",
+        depTime: existingExtracted.depTime || "03:15:00",
+        arrTime: existingExtracted.arrTime || "05:15:00",
         depPnr: existingExtracted.depPnr || "",
         retFlight: existingExtracted.retFlight || "",
         retSector: existingExtracted.retSector || "",
         retDate: existingExtracted.retDate || "",
-        retDepTime: existingExtracted.retDepTime || "",
-        retArrTime: existingExtracted.retArrTime || "",
+        retDepTime: existingExtracted.retDepTime || "19:15:00",
+        retArrTime: existingExtracted.retArrTime || "01:20:00",
         retPnr: existingExtracted.retPnr || "",
         makkahHotel: existingExtracted.makkahHotel || "",
         madinahHotel: existingExtracted.madinahHotel || "",
-        makkahNights1: existingExtracted.makkahNights1 || "",
+        makkahNights1: existingExtracted.makkahNights1 || 6,
         makkahCheckIn1: existingExtracted.makkahCheckIn1 || "",
         makkahCheckOut1: existingExtracted.makkahCheckOut1 || "",
-        madinahNights: existingExtracted.madinahNights || "",
+        madinahNights: existingExtracted.madinahNights || 5,
         madinahCheckIn: existingExtracted.madinahCheckIn || "",
         madinahCheckOut: existingExtracted.madinahCheckOut || "",
-        makkahNights2: existingExtracted.makkahNights2 || "",
+        makkahNights2: existingExtracted.makkahNights2 || 8,
         makkahCheckIn2: existingExtracted.makkahCheckIn2 || "",
         makkahCheckOut2: existingExtracted.makkahCheckOut2 || "",
         routePlan: existingExtracted.routePlan || "",
@@ -695,7 +774,6 @@ export default function AdminDashboard({
     });
   };
 
-  // Upload Ticket / Hotel / Transport / Visa, Verify Genuine Content & Extract Data
   const handleServiceDocumentUpload = async (docKey, docType, e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -778,7 +856,6 @@ export default function AdminDashboard({
     if (allFourDone) {
       const ext = workflowForm.extractedDetails || {};
 
-      // Validate mandatory extracted fields before generating QR Voucher
       if (
         !ext.depFlight?.trim() ||
         !ext.depSector?.trim() ||
@@ -794,14 +871,12 @@ export default function AdminDashboard({
         return;
       }
 
-      // Validate Departure Date is not in the past
       const depCheck = parseAndValidateFutureDate(ext.depDate);
       if (depCheck && !depCheck.valid) {
         setWorkflowError(`Departure Date Error: ${depCheck.error}`);
         return;
       }
 
-      // Validate Return Date is not in the past and is after Departure Date
       if (ext.retDate?.trim()) {
         const retCheck = parseAndValidateFutureDate(ext.retDate);
         if (retCheck && !retCheck.valid) {
@@ -1590,7 +1665,8 @@ export default function AdminDashboard({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#0D6E6E]" />
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D6E6E]">
-                  Extracted Details From Verified Documents (Future Dates Only)
+                  Extracted Details From Verified Documents (Verify All Fields
+                  Before Generating QR)
                 </h4>
               </div>
 
@@ -1757,13 +1833,14 @@ export default function AdminDashboard({
                   />
                 </div>
 
+                {/* Hotel 1: Makkah */}
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
                     Makkah Hotel Name
                   </label>
                   <input
                     type="text"
-                    placeholder="Extracted Makkah Hotel"
+                    placeholder="Makkah Hotel Name"
                     value={workflowForm.extractedDetails.makkahHotel}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1777,14 +1854,53 @@ export default function AdminDashboard({
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
                   />
                 </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Makkah Check-In
+                  </label>
+                  <input
+                    type="date"
+                    value={workflowForm.extractedDetails.makkahCheckIn1}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          makkahCheckIn1: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Makkah Check-Out
+                  </label>
+                  <input
+                    type="date"
+                    value={workflowForm.extractedDetails.makkahCheckOut1}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          makkahCheckOut1: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  />
+                </div>
 
+                {/* Hotel 2: Madinah */}
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
                     Madinah Hotel Name
                   </label>
                   <input
                     type="text"
-                    placeholder="Extracted Madinah Hotel"
+                    placeholder="Madinah Hotel Name"
                     value={workflowForm.extractedDetails.madinahHotel}
                     onChange={(e) =>
                       setWorkflowForm({
@@ -1792,6 +1908,44 @@ export default function AdminDashboard({
                         extractedDetails: {
                           ...workflowForm.extractedDetails,
                           madinahHotel: e.target.value.toUpperCase(),
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Madinah Check-In
+                  </label>
+                  <input
+                    type="date"
+                    value={workflowForm.extractedDetails.madinahCheckIn}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          madinahCheckIn: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Madinah Check-Out
+                  </label>
+                  <input
+                    type="date"
+                    value={workflowForm.extractedDetails.madinahCheckOut}
+                    onChange={(e) =>
+                      setWorkflowForm({
+                        ...workflowForm,
+                        extractedDetails: {
+                          ...workflowForm.extractedDetails,
+                          madinahCheckOut: e.target.value,
                         },
                       })
                     }
@@ -2219,7 +2373,7 @@ export default function AdminDashboard({
               {voucherForm.hotels.map((h, idx) => (
                 <div
                   key={idx}
-                  className="grid sm:grid-cols-4 gap-2 bg-[#F4F7F8] p-3 rounded-2xl"
+                  className="grid sm:grid-cols-6 gap-2 bg-[#F4F7F8] p-3 rounded-2xl"
                 >
                   <input
                     type="text"
@@ -2227,7 +2381,7 @@ export default function AdminDashboard({
                     value={h.hotelName}
                     onChange={(e) => {
                       const updated = [...voucherForm.hotels];
-                      updated[idx].hotelName = e.target.value;
+                      updated[idx].hotelName = e.target.value.toUpperCase();
                       setVoucherForm({ ...voucherForm, hotels: updated });
                     }}
                     className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
@@ -2250,6 +2404,28 @@ export default function AdminDashboard({
                     onChange={(e) => {
                       const updated = [...voucherForm.hotels];
                       updated[idx].nights = Number(e.target.value);
+                      setVoucherForm({ ...voucherForm, hotels: updated });
+                    }}
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Check-In"
+                    value={h.checkIn}
+                    onChange={(e) => {
+                      const updated = [...voucherForm.hotels];
+                      updated[idx].checkIn = e.target.value;
+                      setVoucherForm({ ...voucherForm, hotels: updated });
+                    }}
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Check-Out"
+                    value={h.checkOut}
+                    onChange={(e) => {
+                      const updated = [...voucherForm.hotels];
+                      updated[idx].checkOut = e.target.value;
                       setVoucherForm({ ...voucherForm, hotels: updated });
                     }}
                     className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
