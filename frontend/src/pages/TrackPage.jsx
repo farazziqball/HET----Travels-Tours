@@ -83,9 +83,6 @@ export default function TrackPage({ bookings }) {
             </div>
           ) : (
             results.map((item) => {
-              const isVisaArrived =
-                item.status === "Visa Arrived" || item.status === "Visa Issued";
-
               let workflow = {};
               try {
                 if (item.workflowJson) workflow = JSON.parse(item.workflowJson);
@@ -93,7 +90,27 @@ export default function TrackPage({ bookings }) {
                 workflow = {};
               }
 
-              const postVisaDocs = workflow.postVisaDocuments || [];
+              const docsObj = workflow.uploadedDocuments || {};
+              const isVisaUploaded = Boolean(docsObj.visaDoc);
+
+              const availableDocs = [
+                docsObj.visaDoc && {
+                  label: "Saudi Visa Copy",
+                  ...docsObj.visaDoc,
+                },
+                docsObj.ticketDoc && {
+                  label: "Air Ticket",
+                  ...docsObj.ticketDoc,
+                },
+                docsObj.hotelDoc && {
+                  label: "Hotel Voucher",
+                  ...docsObj.hotelDoc,
+                },
+                docsObj.transportDoc && {
+                  label: "Transport Voucher",
+                  ...docsObj.transportDoc,
+                },
+              ].filter(Boolean);
 
               return (
                 <div
@@ -111,17 +128,17 @@ export default function TrackPage({ bookings }) {
                     </div>
                     <span
                       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold ${
-                        isVisaArrived
+                        isVisaUploaded
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {isVisaArrived ? (
+                      {isVisaUploaded ? (
                         <FileCheck2 className="w-3.5 h-3.5" />
                       ) : (
                         <Clock className="w-3.5 h-3.5" />
                       )}
-                      {item.status}
+                      {isVisaUploaded ? "Visa Uploaded" : item.status}
                     </span>
                   </div>
 
@@ -139,14 +156,14 @@ export default function TrackPage({ bookings }) {
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-500">Departure</p>
+                      <p className="text-xs text-slate-500">Departure Date</p>
                       <p className="font-bold text-slate-800">
                         {item.travelMonth}
                       </p>
                     </div>
                   </div>
 
-                  {/* Step-by-Step Admin Progress Tracker */}
+                  {/* Step-by-Step Agency Processing Tracker */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
                     <div className="p-3 rounded-2xl bg-[#F4F7F8] border border-slate-200/80 text-xs">
                       <p className="text-slate-500 flex items-center gap-1 font-semibold">
@@ -154,7 +171,9 @@ export default function TrackPage({ bookings }) {
                         Ticket
                       </p>
                       <p className="font-extrabold text-slate-900 mt-1">
-                        {workflow.flightStatus || "In Review"}
+                        {docsObj.ticketDoc
+                          ? "Uploaded ✓"
+                          : workflow.flightStatus || "In Progress"}
                       </p>
                     </div>
 
@@ -164,7 +183,9 @@ export default function TrackPage({ bookings }) {
                         Hotel Booking
                       </p>
                       <p className="font-extrabold text-slate-900 mt-1">
-                        {workflow.hotelStatus || "In Review"}
+                        {docsObj.hotelDoc
+                          ? "Uploaded ✓"
+                          : workflow.hotelStatus || "In Progress"}
                       </p>
                     </div>
 
@@ -173,28 +194,32 @@ export default function TrackPage({ bookings }) {
                         <Bus className="w-3.5 h-3.5 text-[#0D6E6E]" /> Transport
                       </p>
                       <p className="font-extrabold text-slate-900 mt-1">
-                        {workflow.transportStatus || "In Review"}
+                        {docsObj.transportDoc
+                          ? "Uploaded ✓"
+                          : workflow.transportStatus || "In Progress"}
                       </p>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-[#F4F7F8] border border-slate-200/80 text-xs">
                       <p className="text-slate-500 flex items-center gap-1 font-semibold">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#0D6E6E]" />{" "}
-                        Visa Status
+                        Saudi Visa
                       </p>
                       <p className="font-extrabold text-slate-900 mt-1">
-                        {workflow.visaStatus || item.status}
+                        {isVisaUploaded
+                          ? "Visa Uploaded ✓"
+                          : workflow.visaStatus || "In Progress"}
                       </p>
                     </div>
                   </div>
 
-                  {/* Step 10: Post-Visa Documents & QR E-Voucher */}
-                  {isVisaArrived ? (
+                  {/* Post-Visa Documents & QR E-Voucher (Unlocks ONLY when Visa is uploaded) */}
+                  {isVisaUploaded ? (
                     <div className="pt-4 border-t border-slate-100 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="text-xs font-bold text-emerald-800">
-                          Alhamdulillah! Your Visa has arrived. Your QR
-                          E-Voucher & documents are ready below.
+                          Alhamdulillah! Your Visa has been uploaded. Your QR
+                          E-Voucher & travel documents are ready below.
                         </p>
                         <Link
                           to={`/voucher/${item.bookingId}`}
@@ -205,14 +230,14 @@ export default function TrackPage({ bookings }) {
                         </Link>
                       </div>
 
-                      {postVisaDocs.length > 0 && (
+                      {availableDocs.length > 0 && (
                         <div className="bg-[#EDF5F5] p-4 rounded-2xl space-y-2">
                           <p className="text-xs font-extrabold text-[#0D6E6E]">
-                            Submitted Documents from Agency (Visa, Tickets &
-                            Vouchers):
+                            Download Approved Documents (Visa, Ticket, Hotel &
+                            Transport):
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            {postVisaDocs.map((doc, idx) => (
+                            {availableDocs.map((doc, idx) => (
                               <a
                                 key={idx}
                                 href={doc.dataUrl}
@@ -220,7 +245,7 @@ export default function TrackPage({ bookings }) {
                                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 hover:border-[#0D6E6E]"
                               >
                                 <Download className="w-3.5 h-3.5 text-[#0D6E6E]" />
-                                {doc.title}
+                                {doc.label} ({doc.title})
                               </a>
                             ))}
                           </div>
@@ -230,7 +255,8 @@ export default function TrackPage({ bookings }) {
                   ) : (
                     <p className="text-xs text-slate-500 pt-2 border-t border-slate-100">
                       Your QR E-Voucher and final travel documents will unlock
-                      automatically here once your Saudi Visa arrives.
+                      automatically here as soon as Admin uploads your approved
+                      Saudi Visa.
                     </p>
                   )}
                 </div>
