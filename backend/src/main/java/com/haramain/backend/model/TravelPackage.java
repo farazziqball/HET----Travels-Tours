@@ -23,8 +23,13 @@ public class TravelPackage {
     private String priceDouble;
     private boolean popular;
 
-    // Last date for package visibility (YYYY-MM-DD)
-    private String lastDate;
+    // Seat limit system (replaces lastDate expiry)
+    private Integer totalSeats;
+    private Integer bookedSeats;
+
+    // Comma-separated available departure dates for this package
+    @Column(columnDefinition = "TEXT")
+    private String availableDates;
 
     @Column(columnDefinition = "TEXT")
     private String imageUrl;
@@ -64,8 +69,14 @@ public class TravelPackage {
     public boolean isPopular() { return popular; }
     public void setPopular(boolean popular) { this.popular = popular; }
 
-    public String getLastDate() { return lastDate; }
-    public void setLastDate(String lastDate) { this.lastDate = lastDate; }
+    public Integer getTotalSeats() { return totalSeats; }
+    public void setTotalSeats(Integer totalSeats) { this.totalSeats = totalSeats; }
+
+    public Integer getBookedSeats() { return bookedSeats; }
+    public void setBookedSeats(Integer bookedSeats) { this.bookedSeats = bookedSeats; }
+
+    public String getAvailableDates() { return availableDates; }
+    public void setAvailableDates(String availableDates) { this.availableDates = availableDates; }
 
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }

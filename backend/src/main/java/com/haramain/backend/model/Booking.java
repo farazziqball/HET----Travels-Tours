@@ -12,6 +12,7 @@ public class Booking {
     private String fullName;
     private String phone;
     private String cnic;
+    private String packageId;
     private String packageTitle;
     private String roomType;
     private int passengers;
@@ -23,15 +24,15 @@ public class Booking {
     @Column(columnDefinition = "TEXT")
     private String pilgrimsJson;
 
-    // Stores customer requested services (Flight, Hotel, Transport legs, Visa)
+    // Stores mandatory agency services included in the package
     @Column(columnDefinition = "TEXT")
     private String serviceSelectionsJson;
 
-    // Stores admin step-by-step progress & post-visa documents
+    // Stores admin step-by-step progress & uploaded approved documents (Ticket, Hotel, Transport, Visa)
     @Column(columnDefinition = "TEXT")
     private String workflowJson;
 
-    // Stores QR E-Voucher details (generated after Visa Arrival)
+    // Stores QR E-Voucher details (unlocked & generated when Visa document is uploaded)
     @Column(columnDefinition = "TEXT")
     private String voucherJson;
 
@@ -48,6 +49,9 @@ public class Booking {
 
     public String getCnic() { return cnic; }
     public void setCnic(String cnic) { this.cnic = cnic; }
+
+    public String getPackageId() { return packageId; }
+    public void setPackageId(String packageId) { this.packageId = packageId; }
 
     public String getPackageTitle() { return packageTitle; }
     public void setPackageTitle(String packageTitle) { this.packageTitle = packageTitle; }
