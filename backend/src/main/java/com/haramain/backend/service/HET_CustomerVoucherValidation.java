@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
-public class VoucherValidationService {
+public class HET_CustomerVoucherValidation {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
