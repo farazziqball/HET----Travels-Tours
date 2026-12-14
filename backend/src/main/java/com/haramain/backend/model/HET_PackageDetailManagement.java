@@ -5,7 +5,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "packages")
-public class TravelPackage {
+public class HET_PackageDetailManagement {
 
     @Id
     private String id;
@@ -35,7 +35,7 @@ public class TravelPackage {
     @ElementCollection(fetch = FetchType.EAGER)
     private List<String> features;
 
-    public TravelPackage() {}
+    public HET_PackageDetailManagement() {}
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
