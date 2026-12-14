@@ -5,43 +5,43 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
-import com.haramain.backend.model.Booking;
-import com.haramain.backend.model.TravelPackage;
-import com.haramain.backend.repository.BookingRepository;
-import com.haramain.backend.repository.PackageRepository;
+import com.haramain.backend.model.HET_BookingDetailsManagement;
+import com.haramain.backend.model.HET_PackageDetailManagement;
+import com.haramain.backend.repository.HET_BookingDBRepository;
+import com.haramain.backend.repository.HET_PackagesDBRepository;
 
 @Service
-public class BookingService {
+public class HET_BookingHandling {
 
-    private final BookingRepository bookingRepository;
-    private final PackageRepository packageRepository;
-    private final VoucherValidationService validationService;
+    private final HET_BookingDBRepository bookingRepository;
+    private final HET_PackagesDBRepository packageRepository;
+    private final HET_CustomerVoucherValidation validationService;
 
-    public BookingService(
-            BookingRepository bookingRepository,
-            PackageRepository packageRepository,
-            VoucherValidationService validationService) {
+    public HET_BookingHandling(
+            HET_BookingDBRepository bookingRepository,
+            HET_PackagesDBRepository packageRepository,
+            HET_CustomerVoucherValidation validationService) {
         this.bookingRepository = bookingRepository;
         this.packageRepository = packageRepository;
         this.validationService = validationService;
     }
 
-    public List<Booking> getAllBookings() {
+    public List<HET_BookingDetailsManagement> getAllBookings() {
         return bookingRepository.findAll();
     }
 
-    public Optional<Booking> getBookingById(String bookingId) {
+    public Optional<HET_BookingDetailsManagement> getBookingById(String bookingId) {
         return bookingRepository.findById(bookingId);
     }
 
-    public Booking createBooking(Booking booking) {
+    public HET_BookingDetailsManagement createBooking(HET_BookingDetailsManagement booking) {
         if (booking.getPackageTitle() == null || booking.getPackageTitle().trim().isEmpty()) {
             throw new IllegalArgumentException("Package selection is required.");
         }
 
-        Optional<TravelPackage> matchedPkgOpt = findMatchingPackage(booking.getPackageId(), booking.getPackageTitle());
+        Optional<HET_PackageDetailManagement> matchedPkgOpt = findMatchingPackage(booking.getPackageId(), booking.getPackageTitle());
         if (matchedPkgOpt.isPresent()) {
-            TravelPackage pkg = matchedPkgOpt.get();
+            HET_PackageDetailManagement pkg = matchedPkgOpt.get();
             Integer totalSeats = pkg.getTotalSeats();
             if (totalSeats != null && totalSeats > 0) {
                 Integer bookedSeats = pkg.getBookedSeats();
@@ -58,14 +58,14 @@ public class BookingService {
         return bookingRepository.save(booking);
     }
 
-    public Optional<Booking> updateStatus(String bookingId, String status) {
+    public Optional<HET_BookingDetailsManagement> updateStatus(String bookingId, String status) {
         return bookingRepository.findById(bookingId).map(booking -> {
             booking.setStatus(status);
             return bookingRepository.save(booking);
         });
     }
 
-    public Optional<Booking> updateWorkflow(String bookingId, String workflowJson, String status, String voucherJson) {
+    public Optional<HET_BookingDetailsManagement> updateWorkflow(String bookingId, String workflowJson, String status, String voucherJson) {
         String validationError = validationService.validateWorkflowAndVoucher(workflowJson, voucherJson);
         if (validationError != null) {
             throw new IllegalArgumentException(validationError);
@@ -79,7 +79,7 @@ public class BookingService {
         });
     }
 
-    public Optional<Booking> updateVoucher(String bookingId, String voucherJson) {
+    public Optional<HET_BookingDetailsManagement> updateVoucher(String bookingId, String voucherJson) {
         return bookingRepository.findById(bookingId).map(booking -> {
             String validationError = validationService.validateWorkflowAndVoucher(booking.getWorkflowJson(), voucherJson);
             if (validationError != null) {
@@ -91,12 +91,12 @@ public class BookingService {
     }
 
     public boolean deleteBooking(String bookingId) {
-        Optional<Booking> bookingOpt = bookingRepository.findById(bookingId);
+        Optional<HET_BookingDetailsManagement> bookingOpt = bookingRepository.findById(bookingId);
         if (bookingOpt.isEmpty()) {
             return false;
         }
 
-        Booking booking = bookingOpt.get();
+        HET_BookingDetailsManagement booking = bookingOpt.get();
         findMatchingPackage(booking.getPackageId(), booking.getPackageTitle()).ifPresent(pkg -> {
             Integer bookedSeats = pkg.getBookedSeats();
             if (bookedSeats != null && bookedSeats > 0) {
@@ -110,9 +110,9 @@ public class BookingService {
         return true;
     }
 
-    private Optional<TravelPackage> findMatchingPackage(String packageId, String packageTitle) {
+    private Optional<HET_PackageDetailManagement> findMatchingPackage(String packageId, String packageTitle) {
         if (packageId != null && !packageId.isEmpty()) {
-            Optional<TravelPackage> byId = packageRepository.findById(packageId);
+            Optional<HET_PackageDetailManagement> byId = packageRepository.findById(packageId);
             if (byId.isPresent()) return byId;
         }
         if (packageTitle != null) {
