@@ -37,7 +37,6 @@ public class VoucherValidationService {
                     && isDocPresent(transportDoc)
                     && isDocPresent(visaDoc);
 
-            // If not all 4 documents are uploaded yet, QR voucher must remain locked/empty
             if (!allFourPresent) {
                 if (voucherJson != null && !voucherJson.isBlank()) {
                     return "Cannot generate QR E-Voucher until all 4 documents (Flight Ticket, Hotel Voucher, Transport Voucher, and Saudi Visa) are uploaded.";
@@ -45,7 +44,6 @@ public class VoucherValidationService {
                 return null;
             }
 
-            // Ensure the exact same dummy file was not uploaded across all 4 slots
             Set<String> uniqueFileContents = new HashSet<>();
             uniqueFileContents.add(readText(ticketDoc, "dataUrl"));
             uniqueFileContents.add(readText(hotelDoc, "dataUrl"));
@@ -55,7 +53,6 @@ public class VoucherValidationService {
                 return "Duplicate file detected. Please upload 4 separate genuine documents (Ticket, Hotel, Transport, and Visa).";
             }
 
-            // Validate extracted details
             JsonNode ext = wfNode.path("extractedDetails");
             String depFlight = readText(ext, "depFlight");
             String depSector = readText(ext, "depSector");
@@ -83,7 +80,6 @@ public class VoucherValidationService {
                 return "Invalid Visa Number detected. Please enter the actual Saudi Visa / MOFA number.";
             }
 
-            // Strict Future Date Validation
             LocalDate today = LocalDate.now();
             LocalDate depDate = parseIsoDate(depDateStr);
             if (depDate == null) {
@@ -108,7 +104,7 @@ public class VoucherValidationService {
             }
 
             return null;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return "Invalid workflow or voucher data format: " + e.getMessage();
         }
     }
@@ -121,7 +117,7 @@ public class VoucherValidationService {
         if (field.isMissingNode() || field.isNull()) {
             return "";
         }
-        return field.asText().trim();
+        return field.asString("").trim();
     }
 
     private boolean isDocPresent(JsonNode docNode) {
