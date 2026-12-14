@@ -47,25 +47,25 @@ public class VoucherValidationService {
 
             // Ensure the exact same dummy file was not uploaded across all 4 slots
             Set<String> uniqueFileContents = new HashSet<>();
-            uniqueFileContents.add(ticketDoc.path("dataUrl").asText(""));
-            uniqueFileContents.add(hotelDoc.path("dataUrl").asText(""));
-            uniqueFileContents.add(transportDoc.path("dataUrl").asText(""));
-            uniqueFileContents.add(visaDoc.path("dataUrl").asText(""));
+            uniqueFileContents.add(readText(ticketDoc, "dataUrl"));
+            uniqueFileContents.add(readText(hotelDoc, "dataUrl"));
+            uniqueFileContents.add(readText(transportDoc, "dataUrl"));
+            uniqueFileContents.add(readText(visaDoc, "dataUrl"));
             if (uniqueFileContents.size() < 4) {
                 return "Duplicate file detected. Please upload 4 separate genuine documents (Ticket, Hotel, Transport, and Visa).";
             }
 
             // Validate extracted details
             JsonNode ext = wfNode.path("extractedDetails");
-            String depFlight = ext.path("depFlight").asText("").trim();
-            String depSector = ext.path("depSector").asText("").trim();
-            String depDateStr = ext.path("depDate").asText("").trim();
-            String retDateStr = ext.path("retDate").asText("").trim();
-            String depPnr = ext.path("depPnr").asText("").trim();
-            String makkahHotel = ext.path("makkahHotel").asText("").trim();
-            String madinahHotel = ext.path("madinahHotel").asText("").trim();
-            String routePlan = ext.path("routePlan").asText("").trim();
-            String visaNumber = ext.path("visaNumber").asText("").trim();
+            String depFlight = readText(ext, "depFlight");
+            String depSector = readText(ext, "depSector");
+            String depDateStr = readText(ext, "depDate");
+            String retDateStr = readText(ext, "retDate");
+            String depPnr = readText(ext, "depPnr");
+            String makkahHotel = readText(ext, "makkahHotel");
+            String madinahHotel = readText(ext, "madinahHotel");
+            String routePlan = readText(ext, "routePlan");
+            String visaNumber = readText(ext, "visaNumber");
 
             if (isDummyOrInvalidText(depFlight, 4) || isDummyOrInvalidText(depSector, 5) || isDummyOrInvalidText(depPnr, 5)) {
                 return "Valid Departure Flight, Sector (e.g. KHI - JED), and PNR are required.";
@@ -113,11 +113,22 @@ public class VoucherValidationService {
         }
     }
 
+    private String readText(JsonNode parent, String fieldName) {
+        if (parent == null || parent.isMissingNode() || parent.isNull()) {
+            return "";
+        }
+        JsonNode field = parent.path(fieldName);
+        if (field.isMissingNode() || field.isNull()) {
+            return "";
+        }
+        return field.asText().trim();
+    }
+
     private boolean isDocPresent(JsonNode docNode) {
         return docNode != null
                 && !docNode.isNull()
-                && !docNode.path("title").asText("").isBlank()
-                && !docNode.path("dataUrl").asText("").isBlank();
+                && !readText(docNode, "title").isEmpty()
+                && !readText(docNode, "dataUrl").isEmpty();
     }
 
     private boolean isDummyOrInvalidText(String value, int minLength) {
@@ -128,7 +139,6 @@ public class VoucherValidationService {
         if (upper.equals("INPUT") || upper.equals("PENDING") || upper.equals("TEST") || upper.equals("N/A") || upper.equals("NONE")) {
             return true;
         }
-        // Reject strings without at least 2 alphabetic letters (blocks noise like "0 10")
         long letterCount = upper.chars().filter(Character::isLetter).count();
         return letterCount < 2;
     }
