@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "bookings")
-public class Booking {
+public class HET_BookingDetailsManagement {
 
     @Id
     private String bookingId;
@@ -36,7 +36,7 @@ public class Booking {
     @Column(columnDefinition = "TEXT")
     private String voucherJson;
 
-    public Booking() {}
+    public HET_BookingDetailsManagement() {}
 
     public String getBookingId() { return bookingId; }
     public void setBookingId(String bookingId) { this.bookingId = bookingId; }
