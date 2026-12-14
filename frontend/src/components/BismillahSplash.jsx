@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 
-export default function BismillahSplash() {
+export default function BismillahCard() {
   const [visible, setVisible] = useState(true);
   const [fading, setFading] = useState(false);
   const [entered, setEntered] = useState(false);
@@ -122,7 +122,7 @@ export default function BismillahSplash() {
           <div className="flex justify-center">
             <div className="p-1.5 rounded-full bg-linear-to-b from-[#FFF3C4] via-[#F5C451] to-[#B8821B] shadow-[0_0_35px_rgba(245,196,81,0.55)]">
               <img
-                src="/logo.png"
+                src="/HET_Logo.png"
                 alt="Haramain-e-Tayyaba"
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover bg-white p-1"
               />
