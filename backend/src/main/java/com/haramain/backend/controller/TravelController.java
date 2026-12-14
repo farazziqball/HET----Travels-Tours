@@ -27,7 +27,8 @@ public class TravelController {
     private boolean isPackageSoldOut(TravelPackage pkg) {
         Integer totalSeats = pkg.getTotalSeats();
         if (totalSeats == null || totalSeats <= 0) return false;
-        int booked = pkg.getBookedSeats() != null ? pkg.getBookedSeats() : 0;
+        Integer bookedSeats = pkg.getBookedSeats();
+        int booked = bookedSeats != null ? bookedSeats : 0;
         return booked >= totalSeats;
     }
 
