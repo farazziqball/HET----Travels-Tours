@@ -1,4 +1,4 @@
-export default function Footer() {
+export default function HET_Footer() {
   return (
     <footer className="mt-auto border-t border-slate-200 bg-white print:hidden">
       <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600">
