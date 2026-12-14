@@ -1,13 +1,14 @@
 package com.haramain.backend.service;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+
 import com.haramain.backend.model.Booking;
 import com.haramain.backend.model.TravelPackage;
 import com.haramain.backend.repository.BookingRepository;
 import com.haramain.backend.repository.PackageRepository;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Optional;
 
 @Service
 public class BookingService {
@@ -43,7 +44,8 @@ public class BookingService {
             TravelPackage pkg = matchedPkgOpt.get();
             Integer totalSeats = pkg.getTotalSeats();
             if (totalSeats != null && totalSeats > 0) {
-                int currentBooked = pkg.getBookedSeats() != null ? pkg.getBookedSeats() : 0;
+                Integer bookedSeats = pkg.getBookedSeats();
+                int currentBooked = bookedSeats != null ? bookedSeats : 0;
                 int remaining = totalSeats - currentBooked;
                 if (booking.getPassengers() > remaining) {
                     throw new IllegalArgumentException("Not enough seats available in this package.");
@@ -98,7 +100,8 @@ public class BookingService {
         findMatchingPackage(booking.getPackageId(), booking.getPackageTitle()).ifPresent(pkg -> {
             Integer bookedSeats = pkg.getBookedSeats();
             if (bookedSeats != null && bookedSeats > 0) {
-                pkg.setBookedSeats(Math.max(0, bookedSeats - booking.getPassengers()));
+                int currentSeats = bookedSeats;
+                pkg.setBookedSeats(Math.max(0, currentSeats - booking.getPassengers()));
                 packageRepository.save(pkg);
             }
         });
